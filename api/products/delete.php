@@ -1,5 +1,10 @@
 <?php
-require_once __DIR__ . '/../config/database.php';
+/**
+ * API ENDPOINT: ELIMINAR O DESACTIVAR PRODUCTO PRESERVANDO TRAZABILIDAD HISTÓRICA (RFP-03)
+ */
+require_once __DIR__ . '/../config/security.php';
+$user = requirePermission('productos', 'CATALOGO_PRODUCTOS');
+
 $data = getJsonInput();
 $id = intval($data['id'] ?? 0);
 
@@ -9,36 +14,34 @@ if ($id <= 0) {
 
 try {
     $db = getDB();
-    
-    // Verificar si tiene ventas o libro de controlados asociados
-    $stmtCheck = $db->prepare("SELECT COUNT(*) FROM venta_detalles WHERE producto_id = ?");
-    $stmtCheck->execute([$id]);
-    $ventasCount = $stmtCheck->fetchColumn();
+    $stmtProd = $db->prepare("SELECT nombre, codigo_isp FROM productos WHERE id = ?");
+    $stmtProd->execute([$id]);
+    $prod = $stmtProd->fetch();
+    if (!$prod) {
+        jsonResponse(['success' => false, 'error' => 'Producto no encontrado.'], 404);
+    }
 
-    $stmtCheckISP = $db->prepare("SELECT COUNT(*) FROM libro_controlados_isp WHERE producto_id = ?");
-    $stmtCheckISP->execute([$id]);
-    $ispCount = $stmtCheckISP->fetchColumn();
+    $ventasCount = (int)$db->query("SELECT COUNT(*) FROM venta_detalles WHERE producto_id = {$id}")->fetchColumn();
+    $ispCount = (int)$db->query("SELECT COUNT(*) FROM libro_controlados_isp WHERE producto_id = {$id}")->fetchColumn();
+    $ocCount = (int)$db->query("SELECT COUNT(*) FROM orden_compra_detalles WHERE producto_id = {$id}")->fetchColumn();
 
-    if ($ventasCount > 0 || $ispCount > 0) {
-        // En cumplimiento normativo del ISP y trazabilidad contable, no se destruyen registros con ventas históricas
-        // Ponemos el stock de sus lotes en 0 para deshabilitarlo comercialmente
-        $stmtZero = $db->prepare("UPDATE lotes SET stock_vitrina = 0, stock_bodega = 0 WHERE producto_id = ?");
-        $stmtZero->execute([$id]);
+    if ($ventasCount > 0 || $ispCount > 0 || $ocCount > 0) {
+        $db->prepare("UPDATE productos SET activo = 0 WHERE id = ?")->execute([$id]);
+        $db->prepare("UPDATE lotes SET stock_vitrina = 0, stock_bodega = 0 WHERE producto_id = ?")->execute([$id]);
+        logAuditServer($db, 'DESACTIVACION_PRODUCTO', 'CATALOGO_PRODUCTOS', "Producto '{$prod['nombre']}' desactivado lógicamente por tener historial contable/ISP", $user);
         jsonResponse([
-            'success' => true, 
+            'success' => true,
             'warning' => true,
-            'message' => 'El medicamento tiene ventas o registros de auditoría ISP históricos. Por trazabilidad legal no puede borrarse de la BD, pero su stock ha sido rebajado a 0 unidades.'
+            'message' => "El producto '{$prod['nombre']}' posee historial de ventas/compras/ISP. Fue desactivado comercialmente preservando su trazabilidad."
         ]);
     }
 
-    // Si no tiene historial de ventas, borrar primero transferencias y lotes si existieran
     $db->prepare("DELETE FROM transferencias_internas WHERE producto_id = ?")->execute([$id]);
     $db->prepare("DELETE FROM lotes WHERE producto_id = ?")->execute([$id]);
+    $db->prepare("DELETE FROM productos WHERE id = ?")->execute([$id]);
 
-    $stmt = $db->prepare("DELETE FROM productos WHERE id = ?");
-    $stmt->execute([$id]);
-
-    jsonResponse(['success' => true, 'message' => 'Medicamento eliminado correctamente de la base de datos MySQL.']);
+    logAuditServer($db, 'ELIMINACION_PRODUCTO', 'CATALOGO_PRODUCTOS', "Eliminación definitiva de '{$prod['nombre']}' ({$prod['codigo_isp']})", $user);
+    jsonResponse(['success' => true, 'message' => "Producto '{$prod['nombre']}' eliminado correctamente."]);
 } catch (Exception $e) {
     jsonResponse(['success' => false, 'error' => 'Error al eliminar: ' . $e->getMessage()], 500);
 }

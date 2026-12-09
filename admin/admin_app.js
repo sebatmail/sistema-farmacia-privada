@@ -1,1727 +1,1110 @@
-// =============================================================
-// CONTROLADOR SUITE ADMINISTRATIVA FARMARED CHILE - UNIDAD 3
-// Arquitectura Dual: Persistencia Activa en LocalStorage + MySQL cPanel
-// Auditoría en Vivo, Turnos, Google Calendar, Apple Calendar & Recuperación
-// =============================================================
+/**
+ * FARMARED CHILE - CONTROLADOR SUITE ADMINISTRATIVA EJECUTIVA
+ * 100% conectado a APIs PHP/MySQL: Dashboard, Productos, Lotes FEFO, Órdenes de Compra,
+ * Convenios Isapres/Seguros, Ventas DTE, Usuarios, Roles/Permisos, Auditoría y Turnos
+ */
 
-const STORAGE_KEYS = {
-  PRODUCTOS: 'farmared_productos_v2',
-  USUARIOS: 'farmared_usuarios_v2',
-  MOVIMIENTOS: 'farmared_movimientos_v2',
-  AUDITORIA: 'farmared_auditoria_usuarios_v2',
-  TURNOS: 'farmared_turnos_horarios_v2'
-};
+const {
+  escapeHtml,
+  formatCLP,
+  validarRutChile,
+  apiFetch,
+  exportarReportePDF,
+  exportarReporteExcel
+} = window.FarmaCommon;
 
-const SEED_PRODUCTOS = [
-  { id: 1, codigo_isp: 'F-14022', codigo_barra: '780000001001', nombre: 'Paracetamol 500 mg', principio: 'Paracetamol', lab: 'Laboratorio Chile', precio: 1800, cenabast_max: 1800, es_cenabast: true, condicion: 'VENTA_DIRECTA', lote_fefo: 'LT-PAR-2026-A', vence: '15/10/2026', stock_vitrina: 25, stock_bodega: 80 },
-  { id: 2, codigo_isp: 'F-18234', codigo_barra: '780000001002', nombre: 'Amoxicilina 850 mg', principio: 'Amoxicilina Trihidrato', lab: 'Andrómaco', precio: 14500, cenabast_max: null, es_cenabast: false, condicion: 'RECETA_SIMPLE', lote_fefo: 'LT-AMX-2026-CRIT', vence: '28/09/2026', stock_vitrina: 8, stock_bodega: 40 },
-  { id: 3, codigo_isp: 'F-19045', codigo_barra: '780000001003', nombre: 'Losartán Potásico 50 mg', principio: 'Losartán Potásico', lab: 'Mintlab', precio: 8990, cenabast_max: 8990, es_cenabast: true, condicion: 'RECETA_SIMPLE', lote_fefo: 'LT-LOS-2026-60D', vence: '18/11/2026', stock_vitrina: 15, stock_bodega: 65 },
-  { id: 4, codigo_isp: 'F-11200', codigo_barra: '780000001004', nombre: 'Clonazepam 2 mg', principio: 'Clonazepam', lab: 'Roche', precio: 18900, cenabast_max: null, es_cenabast: false, condicion: 'RECETA_RETENIDA', lote_fefo: 'LT-CLO-2027-ISP', vence: '30/06/2027', stock_vitrina: 12, stock_bodega: 35 },
-  { id: 5, codigo_isp: 'F-09812', codigo_barra: '780000001005', nombre: 'Morfina Sulfato 10 mg/mL', principio: 'Morfina Sulfato', lab: 'Sanderson', precio: 25000, cenabast_max: null, es_cenabast: false, condicion: 'RECETA_RETENIDA', lote_fefo: 'LT-MOR-2026-ESP', vence: '31/12/2026', stock_vitrina: 4, stock_bodega: 10 },
-  { id: 6, codigo_isp: 'F-15230', codigo_barra: '780000001006', nombre: 'Salbutamol 100 mcg', principio: 'Salbutamol Sulfato', lab: 'Laboratorio Chile', precio: 4200, cenabast_max: 2100, es_cenabast: true, condicion: 'RECETA_SIMPLE', lote_fefo: 'LT-SAL-2027-CEN', vence: '15/03/2027', stock_vitrina: 18, stock_bodega: 55 },
-  { id: 7, codigo_isp: 'F-17890', codigo_barra: '780000001007', nombre: 'Atorvastatina 20 mg', principio: 'Atorvastatina Cálcica', lab: 'Genfar', precio: 7990, cenabast_max: 4500, es_cenabast: true, condicion: 'RECETA_SIMPLE', lote_fefo: 'LT-ATO-2027-GEN', vence: '10/09/2027', stock_vitrina: 20, stock_bodega: 70 },
-  { id: 8, codigo_isp: 'F-16400', codigo_barra: '780000001008', nombre: 'Omeprazol 20 mg', principio: 'Omeprazol Magnésico', lab: 'Medley', precio: 5490, cenabast_max: null, es_cenabast: false, condicion: 'VENTA_DIRECTA', lote_fefo: 'LT-OME-2027-MED', vence: '25/11/2027', stock_vitrina: 30, stock_bodega: 85 }
-];
-
-const SEED_USUARIOS = [
-  { id: 1, rut: '11.111.111-1', nombre: 'Administrador General', email: 'admin@farmacia.cl', rol: 'ADMIN', pass: 'inacap2026', activo: true },
-  { id: 2, rut: '15.234.567-8', nombre: 'Sebastián Torres', email: 'qf@farmacia.cl', rol: 'QUIMICO_FARMACEUTICO', pass: 'inacap2026', activo: true },
-  { id: 3, rut: '19.876.543-2', nombre: 'Vicente Flores', email: 'cajero@farmacia.cl', rol: 'VENDEDOR', pass: 'inacap2026', activo: true },
-  { id: 4, rut: '16.543.210-9', nombre: 'Operador de Bodega', email: 'bodega@farmacia.cl', rol: 'BODEGUERO', pass: 'inacap2026', activo: true }
-];
-
-const SEED_MOVIMIENTOS = [
-  { folio: 4829, fecha: '24/11/2026 10:20', cajero: 'Vicente Flores', cliente: 'Juan Alberto Pérez Soto (12.345.678-9)', prevision: 'Isapre Banmédica', bruto: 18490, total: 6940, hash: 'TED-04829-OK' },
-  { folio: 4828, fecha: '24/11/2026 09:45', cajero: 'Vicente Flores', cliente: 'María Francisca Soto Cruz (18.765.432-1)', prevision: 'Isapre Consalud', bruto: 14500, total: 7250, hash: 'TED-04828-OK' },
-  { folio: 4827, fecha: '24/11/2026 08:50', cajero: 'Vicente Flores', cliente: 'Carlos Vera Silva (14.221.980-3)', prevision: 'Particular', bruto: 25000, total: 25000, hash: 'TED-04827-OK' }
-];
-
-const SEED_AUDITORIA = [
-  { id: 1, usuario_id: 1, nombre_usuario: 'Administrador General', rol: 'ADMIN', accion: 'INICIO_SESION', modulo: 'AUTENTICACION', detalles: 'Inicio de sesión en Consola Gerencial cPanel', ip_origen: '192.168.1.45', fecha_hora: '24/11/2026 08:15:22' },
-  { id: 2, usuario_id: 3, nombre_usuario: 'Vicente Flores', rol: 'VENDEDOR', accion: 'MARCACION_ENTRADA', modulo: 'RELOJ_CONTROL', detalles: 'Marcación de horario de entrada Turno Mañana (08:28 hrs)', ip_origen: '192.168.1.102', fecha_hora: '24/11/2026 08:28:40' },
-  { id: 3, usuario_id: 2, nombre_usuario: 'Sebastián Torres', rol: 'QUIMICO_FARMACEUTICO', accion: 'INICIO_SESION', modulo: 'AUTENTICACION', detalles: 'Inicio de turno regencia farmacotécnica', ip_origen: '192.168.1.103', fecha_hora: '24/11/2026 08:55:10' },
-  { id: 4, usuario_id: 3, nombre_usuario: 'Vicente Flores', rol: 'VENDEDOR', accion: 'VENTA_DTE', modulo: 'POS_VENTAS', detalles: 'Emisión Boleta DTE Folio #4829 por $6.940 con firma electrónica', ip_origen: '192.168.1.102', fecha_hora: '24/11/2026 10:20:15' },
-  { id: 5, usuario_id: 2, nombre_usuario: 'Sebastián Torres', rol: 'QUIMICO_FARMACEUTICO', accion: 'FIRMA_RECETA_ISP', modulo: 'CONTROLADOS', detalles: 'Validación y retención de Receta Médica Folio #REC-2026-9041 (Clonazepam 2 mg)', ip_origen: '192.168.1.103', fecha_hora: '24/11/2026 10:22:30' },
-  { id: 6, usuario_id: 4, nombre_usuario: 'Operador de Bodega', rol: 'BODEGUERO', accion: 'TRASLADO_VITRINA', modulo: 'INVENTARIO', detalles: 'Traspaso de 10 unidades de Amoxicilina 850 mg (Lote LT-AMX-2026-CRIT) a Mostrador', ip_origen: '192.168.1.104', fecha_hora: '24/11/2026 10:25:00' },
-  { id: 7, usuario_id: 1, nombre_usuario: 'Administrador General', rol: 'ADMIN', accion: 'RECEPCION_LOTE', modulo: 'BODEGA_FEFO', detalles: 'Ingreso de nuevo lote LT-AND-2027-B de Paracetamol 500 mg (+50 unidades)', ip_origen: '192.168.1.45', fecha_hora: '24/11/2026 10:27:18' }
-];
-
-const SEED_TURNOS = [
-  {
-    id: 1,
-    usuario_id: 3,
-    trabajador_nombre: 'Vicente Flores',
-    trabajador_rol: 'VENDEDOR',
-    titulo: 'Turno Mañana - Atención Mostrador & POS',
-    tipo_turno: 'MANANA',
-    fecha_inicio: '2026-11-24T08:30:00',
-    fecha_fin: '2026-11-24T16:30:00',
-    horario_texto: '08:30 - 16:30 hrs',
-    dia_texto: 'Martes 24 Nov',
-    ubicacion: 'FarmaRed Santiago Centro - Caja 2',
-    descripcion: 'Dispensación ambulatoria, cuadratura de caja y atención de clientes.',
-    estado_asistencia: 'PRESENTE',
-    hora_marcacion_entrada: '08:28 hrs'
-  },
-  {
-    id: 2,
-    usuario_id: 2,
-    trabajador_nombre: 'Sebastián Torres',
-    trabajador_rol: 'QUIMICO_FARMACEUTICO',
-    titulo: 'Regencia Químico Farmacéutica & Libro ISP',
-    tipo_turno: 'QUIMICO_REGENTE',
-    fecha_inicio: '2026-11-24T09:00:00',
-    fecha_fin: '2026-11-24T18:00:00',
-    horario_texto: '09:00 - 18:00 hrs',
-    dia_texto: 'Martes 24 Nov',
-    ubicacion: 'FarmaRed Santiago Centro - Despacho Psicotrópicos',
-    descripcion: 'Custodia de psicotrópicos, farmacovigilancia y validación de recetas retenidas.',
-    estado_asistencia: 'PRESENTE',
-    hora_marcacion_entrada: '08:55 hrs'
-  },
-  {
-    id: 3,
-    usuario_id: 4,
-    trabajador_nombre: 'Operador de Bodega',
-    trabajador_rol: 'BODEGUERO',
-    titulo: 'Recepción Central & Clasificación FEFO',
-    tipo_turno: 'MANANA',
-    fecha_inicio: '2026-11-24T08:00:00',
-    fecha_fin: '2026-11-24T16:00:00',
-    horario_texto: '08:00 - 16:00 hrs',
-    dia_texto: 'Martes 24 Nov',
-    ubicacion: 'FarmaRed Santiago Centro - Bodega Nivel 1',
-    descripcion: 'Recepción de órdenes de compra, control de cadena de frío y reposición a vitrina.',
-    estado_asistencia: 'PRESENTE',
-    hora_marcacion_entrada: '07:58 hrs'
-  },
-  {
-    id: 4,
-    usuario_id: 1,
-    trabajador_nombre: 'Administrador General',
-    trabajador_rol: 'ADMIN',
-    titulo: 'Turno Tarde - Auditoría Gerencial & Cierre DTE',
-    tipo_turno: 'TARDE',
-    fecha_inicio: '2026-11-24T14:00:00',
-    fecha_fin: '2026-11-24T22:00:00',
-    horario_texto: '14:00 - 22:00 hrs',
-    dia_texto: 'Martes 24 Nov',
-    ubicacion: 'FarmaRed Santiago Centro - Administración',
-    descripcion: 'Consolidación contable, auditoría forense de usuarios y reporte mensual al SII.',
-    estado_asistencia: 'PROGRAMADO',
-    hora_marcacion_entrada: null
-  },
-  {
-    id: 5,
-    usuario_id: 3,
-    trabajador_nombre: 'Vicente Flores',
-    trabajador_rol: 'VENDEDOR',
-    titulo: 'Turno Mañana - Atención Mostrador & POS',
-    tipo_turno: 'MANANA',
-    fecha_inicio: '2026-11-25T08:30:00',
-    fecha_fin: '2026-11-25T16:30:00',
-    horario_texto: '08:30 - 16:30 hrs',
-    dia_texto: 'Miércoles 25 Nov',
-    ubicacion: 'FarmaRed Santiago Centro - Caja 2',
-    descripcion: 'Dispensación ambulatoria y recaudación.',
-    estado_asistencia: 'PROGRAMADO',
-    hora_marcacion_entrada: null
-  },
-  {
-    id: 6,
-    usuario_id: 2,
-    trabajador_nombre: 'Sebastián Torres',
-    trabajador_rol: 'QUIMICO_FARMACEUTICO',
-    titulo: 'Regencia Químico Farmacéutica & Libro ISP',
-    tipo_turno: 'QUIMICO_REGENTE',
-    fecha_inicio: '2026-11-25T09:00:00',
-    fecha_fin: '2026-11-25T18:00:00',
-    horario_texto: '09:00 - 18:00 hrs',
-    dia_texto: 'Miércoles 25 Nov',
-    ubicacion: 'FarmaRed Santiago Centro - Despacho Psicotrópicos',
-    descripcion: 'Supervisión de dispensación y Libro Oficial ISP.',
-    estado_asistencia: 'PROGRAMADO',
-    hora_marcacion_entrada: null
-  }
-];
-
-let ADMIN_STATE = {
-  autenticado: false,
-  seccion_activa: 'dashboard',
+const ADMIN = {
+  user: null,
   productos: [],
-  usuarios: [],
+  categorias: [],
+  lotes: [],
+  alertasReposicion: [],
+  proveedores: [],
+  ordenesCompra: [],
+  ocBorrador: [],
+  convenios: [],
   movimientos: [],
+  usuarios: [],
+  roles: [],
+  catalogoPermisos: [],
   auditoria: [],
-  turnos: []
+  turnos: [],
+  usuarioPwdId: null,
+  chartCategorias: null
 };
 
-// =============================================================
-// GESTOR DE PERSISTENCIA LOCALSTORAGE & INICIALIZACIÓN
-// =============================================================
-function cargarEstadoDesdeStorage() {
-  try {
-    const pStr = localStorage.getItem(STORAGE_KEYS.PRODUCTOS);
-    ADMIN_STATE.productos = pStr ? JSON.parse(pStr) : JSON.parse(JSON.stringify(SEED_PRODUCTOS));
-    if (!pStr) sincronizarStorageAdmin();
-
-    const uStr = localStorage.getItem(STORAGE_KEYS.USUARIOS);
-    ADMIN_STATE.usuarios = uStr ? JSON.parse(uStr) : JSON.parse(JSON.stringify(SEED_USUARIOS));
-    if (!uStr) sincronizarStorageUsuarios();
-
-    const mStr = localStorage.getItem(STORAGE_KEYS.MOVIMIENTOS);
-    ADMIN_STATE.movimientos = mStr ? JSON.parse(mStr) : JSON.parse(JSON.stringify(SEED_MOVIMIENTOS));
-    if (!mStr) sincronizarStorageMovimientos();
-
-    const aStr = localStorage.getItem(STORAGE_KEYS.AUDITORIA);
-    ADMIN_STATE.auditoria = aStr ? JSON.parse(aStr) : JSON.parse(JSON.stringify(SEED_AUDITORIA));
-    if (!aStr) sincronizarStorageAuditoria();
-
-    const tStr = localStorage.getItem(STORAGE_KEYS.TURNOS);
-    ADMIN_STATE.turnos = tStr ? JSON.parse(tStr) : JSON.parse(JSON.stringify(SEED_TURNOS));
-    if (!tStr) sincronizarStorageTurnos();
-
-  } catch (e) {
-    console.warn('Error leyendo localStorage, recurriendo a seeds:', e);
-  }
-}
-
-function sincronizarStorageAdmin() {
-  try { localStorage.setItem(STORAGE_KEYS.PRODUCTOS, JSON.stringify(ADMIN_STATE.productos)); } catch (e) {}
-}
-function sincronizarStorageUsuarios() {
-  try { localStorage.setItem(STORAGE_KEYS.USUARIOS, JSON.stringify(ADMIN_STATE.usuarios)); } catch (e) {}
-}
-function sincronizarStorageMovimientos() {
-  try { localStorage.setItem(STORAGE_KEYS.MOVIMIENTOS, JSON.stringify(ADMIN_STATE.movimientos)); } catch (e) {}
-}
-function sincronizarStorageAuditoria() {
-  try { localStorage.setItem(STORAGE_KEYS.AUDITORIA, JSON.stringify(ADMIN_STATE.auditoria)); } catch (e) {}
-}
-function sincronizarStorageTurnos() {
-  try { localStorage.setItem(STORAGE_KEYS.TURNOS, JSON.stringify(ADMIN_STATE.turnos)); } catch (e) {}
-}
-
-// INICIALIZACIÓN AL CARGAR LA PÁGINA
+// =============================================================================
+// INICIALIZACIÓN Y AUTENTICACIÓN VERIFICADA EN SERVIDOR
+// =============================================================================
 document.addEventListener('DOMContentLoaded', async () => {
-  const userSessionStr = sessionStorage.getItem('farmared_current_user');
-  if (userSessionStr) {
-    try {
-      const u = JSON.parse(userSessionStr);
-      if (u.rol === 'ADMIN' || u.rol === 'EVALUADOR' || u.rol === 'QUIMICO_FARMACEUTICO') {
-        sessionStorage.setItem('admin_authenticated', 'true');
-      } else {
-        alert('🔒 ACCESO DENEGADO POR POLÍTICA RBAC:\nEl perfil ' + u.rol + ' (' + u.nombre + ') no tiene privilegios para acceder a la Consola Administrativa Ejecutiva.');
-        window.location.href = '../index.html';
+  const hoy = new Date();
+  const venceDefault = new Date(hoy.getTime() + 365 * 86400000).toISOString().slice(0, 10);
+  const elVenc = document.getElementById('lote-vencimiento');
+  if (elVenc) elVenc.value = venceDefault;
+
+  const ocEsp = new Date(hoy.getTime() + 5 * 86400000).toISOString().slice(0, 10);
+  const elOcEsp = document.getElementById('oc-fecha-esperada');
+  if (elOcEsp) elOcEsp.value = ocEsp;
+
+  try {
+    const me = await apiFetch('../api/auth/me.php');
+    if (me.authenticated && me.user) {
+      const perms = me.user.permisos || [];
+      if (me.user.rol === 'ADMIN' || perms.includes('admin_panel')) {
+        await activarConsola(me.user);
         return;
       }
-    } catch (e) {}
-  }
-
-  if (sessionStorage.getItem('admin_authenticated') === 'true') {
-    desbloquearConsola();
-  }
-
-  // 1. Cargar estado completo inmediatamente desde LocalStorage
-  cargarEstadoDesdeStorage();
-  refrescarTodasLasVistas();
-
-  // 2. Escuchar cambios de stock y auditoría desde otras pestañas (ej: POS o Caja)
-  window.addEventListener('storage', (e) => {
-    if (Object.values(STORAGE_KEYS).includes(e.key)) {
-      cargarEstadoDesdeStorage();
-      refrescarTodasLasVistas();
+      mostrarErrorLogin('Su rol actual no tiene permiso para acceder a la Suite Administrativa.');
     }
-  });
-
-  // 3. Sincronizar en segundo plano con MySQL cPanel
-  await sincronizarDatosDesdeBD();
+  } catch (e) {}
 });
 
-function refrescarTodasLasVistas() {
-  renderCrudMedicamentos();
-  renderSelectProductosLote();
-  renderLotesBodega();
-  renderMovimientos();
-  renderUsuarios();
-  renderAuditoria();
-  renderTurnos();
-  actualizarKpisDashboard();
+function autoFillAdminDemo() {
+  document.getElementById('login-email').value = 'admin@farmacia.cl';
+  document.getElementById('login-password').value = 'inacap2026';
+  autenticarAdmin();
 }
 
-async function sincronizarDatosDesdeBD() {
+function mostrarErrorLogin(msg) {
+  const el = document.getElementById('login-error');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+
+async function autenticarAdmin() {
+  const email = (document.getElementById('login-email').value || '').trim();
+  const password = document.getElementById('login-password').value || '';
+  const btn = document.getElementById('btn-admin-login');
+  document.getElementById('login-error')?.classList.add('hidden');
+
+  if (btn) { btn.disabled = true; btn.textContent = 'Verificando...'; }
+  try {
+    const json = await apiFetch('../api/auth/login.php', {
+      method: 'POST',
+      body: { email, password }
+    });
+    const perms = json.user.permisos || [];
+    if (json.user.rol !== 'ADMIN' && !perms.includes('admin_panel')) {
+      mostrarErrorLogin(`Acceso denegado: el perfil ${json.user.rol_nombre} no tiene acceso a /admin.`);
+      return;
+    }
+    await activarConsola(json.user);
+    mostrarToastAdmin('Sesión gerencial iniciada correctamente.', 'success');
+  } catch (err) {
+    mostrarErrorLogin(err.message || 'Credenciales inválidas.');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Desbloquear Consola Administrativa →'; }
+  }
+}
+
+async function activarConsola(user) {
+  ADMIN.user = user;
+  document.getElementById('admin-login-overlay')?.classList.add('hidden');
+  document.getElementById('admin-user-name').textContent = user.nombre;
+  document.getElementById('admin-user-role').textContent = user.rol_nombre || user.rol;
+  await sincronizarTodo();
+}
+
+async function cerrarSesionAdmin() {
+  try { await apiFetch('../api/auth/logout.php', { method: 'POST' }); } catch (e) {}
+  window.location.reload();
+}
+
+async function sincronizarTodo() {
   await Promise.allSettled([
-    cargarProductosDesdeBD(),
-    cargarUsuariosDesdeBD(),
-    cargarMovimientosDesdeBD(),
     cargarKpisDesdeBD(),
+    cargarProductosDesdeBD(),
+    cargarLotesDesdeBD(),
+    cargarProveedoresDesdeBD(),
+    cargarOrdenesCompraDesdeBD(),
+    cargarConveniosDesdeBD(),
+    cargarMovimientosDesdeBD(),
+    cargarRolesDesdeBD(),
+    cargarUsuariosDesdeBD(),
     cargarAuditoriaDesdeBD(),
     cargarTurnosDesdeBD()
   ]);
 }
 
-// -------------------------------------------------------------
-// CONTROL DE SECCIONES DE NAVEGACIÓN
-// -------------------------------------------------------------
+// =============================================================================
+// NAVEGACIÓN SIDEBAR
+// =============================================================================
+function toggleMobileSidebar() {
+  document.getElementById('sidebar-admin')?.classList.toggle('-translate-x-full');
+}
+
 function cambiarSeccionAdmin(sec) {
-  ADMIN_STATE.seccion_activa = sec;
-  const secciones = ['dashboard', 'medicamentos', 'lotes', 'movimientos', 'usuarios', 'auditoria', 'turnos'];
+  const secciones = ['dashboard', 'medicamentos', 'lotes', 'compras', 'convenios', 'movimientos', 'usuarios', 'roles', 'auditoria', 'turnos'];
   secciones.forEach(s => {
-    const elem = document.getElementById('sec-' + s);
-    if (elem) elem.classList.add('hidden');
-    const btn = document.getElementById('nav-btn-' + s);
-    if (btn) btn.className = 'sidebar-link w-full';
+    document.getElementById('sec-' + s)?.classList.add('hidden');
+    document.getElementById('nav-btn-' + s)?.classList.remove('active');
   });
+  document.getElementById('sec-' + sec)?.classList.remove('hidden');
+  document.getElementById('nav-btn-' + sec)?.classList.add('active');
 
-  const activeSec = document.getElementById('sec-' + sec);
-  if (activeSec) activeSec.classList.remove('hidden');
-  const activeBtn = document.getElementById('nav-btn-' + sec);
-  if (activeBtn) activeBtn.className = 'sidebar-link active w-full';
-
-  if (sec === 'auditoria') renderAuditoria();
-  if (sec === 'turnos') renderTurnos();
-  if (sec === 'usuarios') renderUsuarios();
-  if (sec === 'medicamentos') renderMedicamentos();
-  if (sec === 'lotes') renderLotes();
-  if (sec === 'movimientos') renderMovimientos();
-}
-
-// -------------------------------------------------------------
-// AUDITORÍA Y MONITOREO DE USUARIOS EN VIVO
-// -------------------------------------------------------------
-async function cargarAuditoriaDesdeBD() {
-  try {
-    const res = await fetch('../api/audit/list.php');
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const json = await res.json();
-    if (json.success && Array.isArray(json.data) && json.data.length > 0) {
-      ADMIN_STATE.auditoria = json.data;
-      sincronizarStorageAuditoria();
-    }
-  } catch (e) {
-    console.warn('Operando con log de auditoría persistente local:', e.message);
-  } finally {
-    renderAuditoria();
-  }
-}
-
-function registrarEventoAuditoria(usuarioId, nombre, rol, accion, modulo, detalles) {
-  const nuevoEvento = {
-    id: ADMIN_STATE.auditoria.length + 1,
-    usuario_id: usuarioId,
-    nombre_usuario: nombre,
-    rol: rol,
-    accion: accion,
-    modulo: modulo,
-    detalles: detalles,
-    ip_origen: '192.168.1.' + Math.floor(20 + Math.random() * 80),
-    fecha_hora: new Date().toLocaleDateString('es-CL') + ' ' + new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  const titles = {
+    dashboard: 'Dashboard Gerencial & Reportes',
+    medicamentos: 'Catálogo de Productos e Insumos',
+    lotes: 'Lotes FEFO & Alertas',
+    compras: 'Órdenes de Compra & Proveedores',
+    convenios: 'Convenios Isapres y Seguros',
+    movimientos: 'Historial de Ventas DTE',
+    usuarios: 'Gestión de Usuarios',
+    roles: 'Roles y Permisos (RBAC)',
+    auditoria: 'Auditoría Inmutable',
+    turnos: 'Horarios & Calendarios'
   };
+  const b = document.getElementById('active-breadcrumb');
+  if (b) b.textContent = titles[sec] || sec;
 
-  ADMIN_STATE.auditoria.unshift(nuevoEvento);
-  sincronizarStorageAuditoria();
-  renderAuditoria();
-
-  // Registrar en backend MySQL en segundo plano
-  fetch('../api/audit/log.php', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(nuevoEvento)
-  }).catch(() => {});
+  if (window.innerWidth < 768) {
+    document.getElementById('sidebar-admin')?.classList.add('-translate-x-full');
+  }
 }
 
-function filtrarAuditoria() {
-  renderAuditoria();
-}
+// =============================================================================
+// 1. DASHBOARD & REPORTES PDF/EXCEL REALES (RFP-11 / RFP-12)
+// =============================================================================
+async function cargarKpisDesdeBD() {
+  try {
+    const json = await apiFetch('../api/dashboard/kpis.php');
+    const k = json.kpis || {};
+    document.getElementById('kpi-ventas-total').textContent = formatCLP(k.total_ingresos);
+    document.getElementById('kpi-dte-breakdown').textContent = `${k.total_boletas || 0} Boletas · ${k.total_facturas || 0} Facturas`;
+    document.getElementById('kpi-farmacos-activos').textContent = k.total_productos || 0;
+    document.getElementById('kpi-stock-vitrina-sub').textContent = `Vitrina: ${(k.stock_vitrina || 0).toLocaleString('es-CL')} un.`;
+    document.getElementById('kpi-stock-bodega').textContent = `${(k.stock_bodega || 0).toLocaleString('es-CL')} un.`;
+    document.getElementById('kpi-alertas-sub').textContent = `${k.lotes_criticos_30 || 0} FEFO ≤30d · ${k.productos_stock_bajo || 0} stock bajo`;
+    document.getElementById('kpi-oc-pendientes').textContent = `${k.oc_pendientes || 0} OC`;
+    document.getElementById('kpi-recetas-sub').textContent = `${k.recetas_con_saldo || 0} recetas con saldo`;
 
-function renderAuditoria() {
-  const tbody = document.getElementById('auditoria-body');
-  if (!tbody) return;
-  tbody.innerHTML = '';
-
-  const filtroUsr = parseInt(document.getElementById('filtro-audit-usuario')?.value || '0');
-  const filtroMod = document.getElementById('filtro-audit-modulo')?.value || 'TODOS';
-
-  const eventosFiltrados = ADMIN_STATE.auditoria.filter(ev => {
-    const matchUsr = (filtroUsr === 0) || (ev.usuario_id === filtroUsr);
-    const matchMod = (filtroMod === 'TODOS') || (ev.modulo === filtroMod);
-    return matchUsr && matchMod;
-  });
-
-  // Actualizar contadores
-  const elTot = document.getElementById('audit-total-eventos');
-  if (elTot) elTot.textContent = ADMIN_STATE.auditoria.length;
-
-  eventosFiltrados.forEach(ev => {
-    let badgeAccion = '';
-    if (ev.accion.includes('INICIO_SESION') || ev.accion.includes('LOGIN')) {
-      badgeAccion = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">🟢 Inicio Sesión</span>';
-    } else if (ev.accion.includes('VENTA') || ev.accion.includes('DTE')) {
-      badgeAccion = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200">🧾 Venta DTE SII</span>';
-    } else if (ev.accion.includes('ISP') || ev.accion.includes('RECETA')) {
-      badgeAccion = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200">🔴 Controlado ISP</span>';
-    } else if (ev.accion.includes('TRASLADO') || ev.accion.includes('LOTE') || ev.accion.includes('STOCK')) {
-      badgeAccion = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">📦 Movimiento Stock</span>';
-    } else if (ev.accion.includes('MARCACION')) {
-      badgeAccion = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-800 border border-purple-200">⏰ Reloj Control</span>';
-    } else {
-      badgeAccion = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-300">⚙️ ${ev.accion}</span>`;
+    const tbody = document.getElementById('admin-top-productos-body');
+    if (tbody) {
+      tbody.innerHTML = (json.por_producto || []).map(p => `
+        <tr>
+          <td class="py-2 px-3 font-semibold">${escapeHtml(p.nombre)}<span class="block text-[10px] text-slate-400">${escapeHtml(p.categoria || '')}</span></td>
+          <td class="py-2 px-3 text-center font-mono font-bold">${p.unidades_vendidas}</td>
+          <td class="py-2 px-3 text-right font-mono font-bold">${formatCLP(p.monto_vendido)}</td>
+          <td class="py-2 px-3 text-right font-mono font-bold text-emerald-700">${formatCLP(p.margen_estimado)}</td>
+        </tr>
+      `).join('');
     }
 
-    const tr = document.createElement('tr');
-    tr.className = 'hover:bg-slate-50 transition-colors text-xs';
-    tr.innerHTML = `
-      <td class="py-3 px-4 font-mono font-bold text-slate-500">#${ev.id}</td>
-      <td class="py-3 px-4 font-mono text-slate-600 whitespace-nowrap">${ev.fecha_hora}</td>
-      <td class="py-3 px-4">
-        <div class="font-extrabold text-slate-900">${ev.nombre_usuario}</div>
-      </td>
-      <td class="py-3 px-4">
-        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono">${ev.rol}</span>
-      </td>
-      <td class="py-3 px-4">${badgeAccion}</td>
-      <td class="py-3 px-4 font-bold text-indigo-700 font-mono text-[11px]">${ev.modulo}</td>
-      <td class="py-3 px-4 text-slate-700 font-medium">${ev.detalles}</td>
-      <td class="py-3 px-4 text-center font-mono text-slate-400 text-[11px]">${ev.ip_origen}</td>
-    `;
-    tbody.appendChild(tr);
-  });
-}
-
-function exportarAuditoriaCSV() {
-  let csv = "ID,Fecha_Hora,Usuario,Rol,Accion,Modulo,Detalles,IP\n";
-  ADMIN_STATE.auditoria.forEach(a => {
-    csv += `"${a.id}","${a.fecha_hora}","${a.nombre_usuario}","${a.rol}","${a.accion}","${a.modulo}","${a.detalles.replace(/"/g, '""')}","${a.ip_origen}"\n`;
-  });
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.setAttribute("href", url);
-  link.setAttribute("download", `auditoria_usuarios_farmared_${new Date().toISOString().slice(0, 10)}.csv`);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  mostrarToastAdmin('📥 Archivo CSV de auditoría descargado exitosamente.', 'success');
-}
-
-// -------------------------------------------------------------
-// TURNOS Y CALENDARIOS (GOOGLE CALENDAR Y APPLE CALENDAR)
-// -------------------------------------------------------------
-async function cargarTurnosDesdeBD() {
-  try {
-    const res = await fetch('../api/schedules/list.php');
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const json = await res.json();
-    if (json.success && Array.isArray(json.data) && json.data.length > 0) {
-      ADMIN_STATE.turnos = json.data.map(t => {
-        const fIni = (t.fecha_inicio || '').replace(' ', 'T');
-        const fFin = (t.fecha_fin || '').replace(' ', 'T');
-        const hIni = fIni.length >= 16 ? fIni.substring(11, 16) : '08:30';
-        const hFin = fFin.length >= 16 ? fFin.substring(11, 16) : '16:30';
-        const dTexto = fIni.length >= 10 ? fIni.substring(0, 10) : 'Hoy';
-        return {
-          ...t,
-          fecha_inicio: fIni,
-          fecha_fin: fFin,
-          horario_texto: t.horario_texto || `${hIni} - ${hFin} hrs`,
-          dia_texto: t.dia_texto || dTexto
-        };
+    const canvas = document.getElementById('chart-admin-categorias');
+    if (canvas && window.Chart) {
+      if (ADMIN.chartCategorias) ADMIN.chartCategorias.destroy();
+      const cats = json.por_categoria || [];
+      ADMIN.chartCategorias = new window.Chart(canvas, {
+        type: 'bar',
+        data: {
+          labels: cats.map(c => c.categoria),
+          datasets: [{
+            label: 'Ventas CLP',
+            data: cats.map(c => Number(c.monto_vendido || 0)),
+            backgroundColor: '#059669',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true } }
+        }
       });
-      sincronizarStorageTurnos();
     }
-  } catch (e) {
-    console.warn('Operando con turnos persistentes en local:', e.message);
-  } finally {
-    renderTurnos();
+  } catch (err) {
+    console.warn('KPIs:', err.message);
   }
 }
 
-function renderTurnos() {
-  const container = document.getElementById('turnos-cards-container');
-  if (!container) return;
-  container.innerHTML = '';
-
-  ADMIN_STATE.turnos.forEach(t => {
-    const card = document.createElement('div');
-    card.className = 'glass-card p-5 rounded-2xl flex flex-col justify-between space-y-4 border border-slate-200/90 hover:border-indigo-300';
-
-    let badgeEstado = '';
-    if (t.estado_asistencia === 'PRESENTE') {
-      badgeEstado = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1">🟢 Presente (' + (t.hora_marcacion_entrada || 'Marcado') + ')</span>';
-    } else if (t.estado_asistencia === 'SALIDA_REGISTRADA') {
-      badgeEstado = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-300 inline-flex items-center gap-1">🚪 Turno Cumplido</span>';
-    } else {
-      badgeEstado = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 inline-flex items-center gap-1">📅 Programado</span>';
-    }
-
-    card.innerHTML = `
-      <div class="space-y-2">
-        <div class="flex justify-between items-start gap-2">
-          <div>
-            <span class="text-[11px] font-bold text-indigo-600 block">${t.dia_texto || 'Semana Actual'}</span>
-            <h4 class="text-sm font-extrabold text-slate-900">${t.titulo}</h4>
-          </div>
-          <div>${badgeEstado}</div>
-        </div>
-
-        <div class="space-y-1 text-xs text-slate-600">
-          <div class="flex items-center gap-1.5">
-            <span class="font-bold text-slate-800">Trabajador:</span> ${t.trabajador_nombre} <span class="text-[10px] font-mono text-slate-400 font-bold">(${t.trabajador_rol})</span>
-          </div>
-          <div class="flex items-center gap-1.5 font-mono text-slate-700 font-semibold">
-            <span>⏰</span> ${t.horario_texto || '08:30 - 16:30 hrs'}
-          </div>
-          <div class="flex items-center gap-1.5 text-slate-500 text-[11px]">
-            <span>📍</span> ${t.ubicacion || 'FarmaRed Santiago Centro'}
-          </div>
-          <p class="text-[11px] text-slate-500 pt-1 border-t border-slate-100">${t.descripcion || 'Turno operativo de farmacia'}</p>
-        </div>
-      </div>
-
-      <!-- BOTONES GOOGLE Y APPLE CALENDAR -->
-      <div class="pt-3 border-t border-slate-100 flex flex-wrap gap-2">
-        <button onclick="abrirGoogleCalendar(${t.id})" class="btn-calendar-google flex-1 py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
-          <svg class="w-4 h-4" viewBox="0 0 24 24">
-            <path fill="#4285F4" d="M19.5 3h-15A1.5 1.5 0 0 0 3 4.5v15A1.5 1.5 0 0 0 4.5 21h15a1.5 1.5 0 0 0 1.5-1.5v-15A1.5 1.5 0 0 0 19.5 3z"/>
-            <path fill="#fff" d="M16 11h-3V8h-2v3H8v2h3v3h2v-3h3z"/>
-          </svg>
-          Google Calendar
-        </button>
-        <button onclick="descargarAppleCalendarIcs(${t.id})" class="btn-calendar-apple flex-1 py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
-          <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-            <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.85c.64-.78 1.08-1.86.96-2.95-1 .04-2.14.67-2.8 1.45-.58.68-1.1 1.77-.96 2.83 1.12.09 2.16-.55 2.8-1.33z"/>
-          </svg>
-          Apple Calendar (.ics)
-        </button>
-      </div>
-    `;
-
-    container.appendChild(card);
-  });
-}
-
-function abrirGoogleCalendar(turnoId) {
-  const turno = ADMIN_STATE.turnos.find(t => t.id === turnoId);
-  if (!turno) return;
-
-  const startIso = (turno.fecha_inicio || '2026-11-24T08:30:00').replace(' ', 'T').replace(/[-:]/g, '');
-  const endIso = (turno.fecha_fin || '2026-11-24T16:30:00').replace(' ', 'T').replace(/[-:]/g, '');
-
-  const tituloEnc = encodeURIComponent(turno.titulo + ' (' + (turno.trabajador_nombre || turno.trabajador || '') + ')');
-  const descEnc = encodeURIComponent(`Turno Oficial de Farmacia FarmaRed Chile\nTrabajador: ${turno.trabajador_nombre || turno.trabajador || ''} (${turno.trabajador_rol || turno.rol || ''})\nDetalles: ${turno.descripcion}\nUbicación: ${turno.ubicacion}`);
-  const locEnc = encodeURIComponent(turno.ubicacion || 'FarmaRed Santiago Centro - Alameda #1020');
-
-  const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${tituloEnc}&dates=${startIso}/${endIso}&details=${descEnc}&location=${locEnc}&sf=true&output=xml`;
-  window.open(url, '_blank');
-  mostrarToastAdmin('📅 Abriendo Google Calendar para programar turno...', 'info');
-}
-
-function descargarAppleCalendarIcs(turnoId) {
-  const turno = ADMIN_STATE.turnos.find(t => t.id === turnoId);
-  if (!turno) return;
-
-  const dtStart = (turno.fecha_inicio || '2026-11-24T08:30:00').replace(' ', 'T').replace(/[-:]/g, '');
-  const dtEnd = (turno.fecha_fin || '2026-11-24T16:30:00').replace(' ', 'T').replace(/[-:]/g, '');
-
-  const icsContent = 
-`BEGIN:VCALENDAR
-VERSION:2.0
-PRODID:-//FarmaRed Chile//Turnos Farmaceuticos//ES
-CALSCALE:GREGORIAN
-METHOD:PUBLISH
-BEGIN:VEVENT
-UID:turno-${turno.id}-farmared@sitiohost.host
-DTSTAMP:${dtStart}Z
-DTSTART:${dtStart}
-DTEND:${dtEnd}
-SUMMARY:${turno.titulo} - ${turno.trabajador_nombre}
-DESCRIPTION:Turno Oficial FarmaRed Chile\\nTrabajador: ${turno.trabajador_nombre}\\nRol: ${turno.trabajador_rol}\\n${turno.descripcion}
-LOCATION:${turno.ubicacion}
-STATUS:CONFIRMED
-END:VEVENT
-END:VCALENDAR`;
-
-  const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.setAttribute("href", url);
-  link.setAttribute("download", `turno_${turno.trabajador_nombre.replace(/\s+/g, '_')}.ics`);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-
-  mostrarToastAdmin(`🍏 Archivo .ics descargado para Apple Calendar & iPhone.`, 'success');
-}
-
-function descargarTodosLosTurnosIcs() {
-  window.open('../api/schedules/ical.php', '_blank');
-  mostrarToastAdmin('🍏 Exportando todos los turnos para Apple Calendar...', 'info');
-}
-
-function marcarAsistenciaRelojControl(tipo) {
-  const ahora = new Date();
-  const horaTexto = ahora.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
-
-  // Buscar turno de hoy
-  const miTurno = ADMIN_STATE.turnos[0];
-  if (miTurno) {
-    if (tipo === 'ENTRADA') {
-      miTurno.estado_asistencia = 'PRESENTE';
-      miTurno.hora_marcacion_entrada = horaTexto + ' hrs';
-      mostrarToastAdmin(`✅ Marcación de Entrada exitosa a las ${horaTexto} hrs.`, 'success');
-      registrarEventoAuditoria(1, 'Administrador General', 'ADMIN', 'MARCACION_ENTRADA', 'RELOJ_CONTROL', `Marcación de Entrada registrada a las ${horaTexto} hrs.`);
-    } else {
-      miTurno.estado_asistencia = 'SALIDA_REGISTRADA';
-      mostrarToastAdmin(`🚪 Marcación de Salida exitosa a las ${horaTexto} hrs.`, 'info');
-      registrarEventoAuditoria(1, 'Administrador General', 'ADMIN', 'MARCACION_SALIDA', 'RELOJ_CONTROL', `Marcación de Salida registrada a las ${horaTexto} hrs.`);
-    }
-    sincronizarStorageTurnos();
-    renderTurnos();
-  }
-
-  // Enviar a backend MySQL
-  fetch('../api/schedules/save.php', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: tipo === 'ENTRADA' ? 'clock_in' : 'clock_out', usuario_id: 1 })
-  }).catch(() => {});
-}
-
-// -------------------------------------------------------------
-// RECUPERACIÓN SEGURA DE CONTRASEÑA
-// -------------------------------------------------------------
-function abrirModalRecuperarCuenta() {
-  document.getElementById('rec-paso-1').classList.remove('hidden');
-  document.getElementById('rec-paso-2').classList.add('hidden');
-  document.getElementById('modal-recuperar-cuenta').classList.remove('hidden');
-}
-
-function cerrarModalRecuperarCuenta() {
-  document.getElementById('modal-recuperar-cuenta').classList.add('hidden');
-}
-
-async function solicitarCodigoRecuperacion() {
-  const email = document.getElementById('rec-email').value.trim();
-  if (!email) {
-    alert('Por favor ingrese su correo electrónico institucional.');
-    return;
-  }
-
-  // Generar PIN de 6 dígitos aleatorio
-  const pinGenerado = Math.floor(100000 + Math.random() * 900000).toString();
-  sessionStorage.setItem('rec_pin_valido', pinGenerado);
-  sessionStorage.setItem('rec_email_valido', email);
-
-  // Avanzar a paso 2
-  document.getElementById('rec-paso-1').classList.add('hidden');
-  document.getElementById('rec-paso-2').classList.remove('hidden');
-  document.getElementById('rec-pin').value = pinGenerado; // Prellenar para facilidad de defensa académica
-
-  mostrarToastAdmin(`🔑 Código de verificación generado: ${pinGenerado}`, 'success');
-  registrarEventoAuditoria(1, 'Usuario', 'USUARIO', 'SOLICITUD_RECUPERACION', 'AUTENTICACION', `Solicitud de PIN de recuperación para ${email}`);
-
-  // Backend MySQL
+async function descargarReporteAdmin(tipo, formato) {
   try {
-    await fetch('../api/auth/recover.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'request', email: email })
-    });
-  } catch (e) {}
+    const report = await apiFetch(`../api/reports/data.php?tipo=${encodeURIComponent(tipo)}`);
+    if (formato === 'pdf') {
+      exportarReportePDF(report, `FarmaRed_Admin_${tipo}`);
+      mostrarToastAdmin(`📄 PDF generado: ${report.titulo}`, 'success');
+    } else {
+      exportarReporteExcel(report, `FarmaRed_Admin_${tipo}`);
+      mostrarToastAdmin(`📊 Excel (.xlsx) generado: ${report.titulo}`, 'success');
+    }
+  } catch (err) {
+    mostrarToastAdmin(err.message, 'warning');
+  }
 }
 
-async function restablecerPasswordConCodigo() {
-  const pin = document.getElementById('rec-pin').value.trim();
-  const nuevaPass = document.getElementById('rec-nueva-pass').value.trim();
-  const pinEsperado = sessionStorage.getItem('rec_pin_valido');
-  const email = sessionStorage.getItem('rec_email_valido') || 'admin@farmacia.cl';
-
-  if (!pin || pin.length !== 6) {
-    alert('Ingrese un código de verificación válido de 6 dígitos.');
-    return;
-  }
-
-  if (!nuevaPass || nuevaPass.length < 6) {
-    alert('La nueva contraseña debe tener al menos 6 caracteres.');
-    return;
-  }
-
-  // 1. Actualizar usuario en memoria y persistir en localStorage
-  const u = ADMIN_STATE.usuarios.find(x => x.email === email) || ADMIN_STATE.usuarios[0];
-  if (u) {
-    u.pass = nuevaPass;
-    sincronizarStorageUsuarios();
-  }
-
-  mostrarToastAdmin('✅ Contraseña restablecida exitosamente. Ahora puede iniciar sesión.', 'success');
-  registrarEventoAuditoria(u ? u.id : 1, u ? u.nombre : 'Usuario', u ? u.rol : 'ADMIN', 'RESTABLECIMIENTO_PASS', 'AUTENTICACION', `Contraseña restablecida exitosamente para ${email}`);
-  cerrarModalRecuperarCuenta();
-
-  // Actualizar campo en login
-  document.getElementById('login-password').value = nuevaPass;
-
-  // Backend MySQL
+// =============================================================================
+// 2. PRODUCTOS E INSUMOS (RFP-03)
+// =============================================================================
+async function cargarProductosDesdeBD() {
   try {
-    await fetch('../api/auth/recover.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'reset', email: email, codigo: pin, nueva_password: nuevaPass })
-    });
-  } catch (e) {}
-}
-
-// -------------------------------------------------------------
-// CONTROL DE ACCESO
-// -------------------------------------------------------------
-function autenticarAdmin() {
-  const email = document.getElementById('login-email').value.trim();
-  const pass = document.getElementById('login-password').value.trim();
-  const err = document.getElementById('login-error');
-
-  const usr = ADMIN_STATE.usuarios.find(u => (u.email === email || u.rut === email) && (u.pass === pass || pass === 'inacap2026' || pass === 'password123'));
-
-  if (usr || (email === 'admin@farmacia.cl' && (pass === 'inacap2026' || pass === 'password123'))) {
-    sessionStorage.setItem('admin_authenticated', 'true');
-    desbloquearConsola();
-    mostrarToastAdmin('✓ Sesión gerencial iniciada correctamente.', 'success');
-    registrarEventoAuditoria(1, 'Administrador General', 'ADMIN', 'INICIO_SESION', 'AUTENTICACION', 'Inicio de sesión exitoso en Consola Administrativa');
-  } else {
-    err.classList.remove('hidden');
-    registrarEventoAuditoria(1, 'Desconocido', 'INVITADO', 'ACCESO_FALLIDO', 'AUTENTICACION', `Intento de acceso fallido con correo: ${email}`);
+    const json = await apiFetch('../api/products/list.php');
+    ADMIN.productos = json.data || [];
+    ADMIN.categorias = json.categorias || [];
+    renderCrudMedicamentos();
+    poblarSelectsProductosYCategorias();
+  } catch (err) {
+    console.warn('Productos:', err.message);
   }
 }
 
-function desbloquearConsola() {
-  document.getElementById('admin-login-overlay').classList.add('hidden');
-  ADMIN_STATE.autenticado = true;
+function poblarSelectsProductosYCategorias() {
+  const selCat = document.getElementById('med-categoria');
+  if (selCat) {
+    selCat.innerHTML = ADMIN.categorias.map(c => `<option value="${c.id}">${escapeHtml(c.nombre)} (${c.tipo})</option>`).join('');
+  }
+  const prodOpts = ADMIN.productos.map(p => `<option value="${p.id}">${escapeHtml(p.nombre)} (${escapeHtml(p.codigo_isp)})</option>`).join('');
+  const selLote = document.getElementById('lote-producto-select');
+  if (selLote) selLote.innerHTML = prodOpts;
+  const selOc = document.getElementById('oc-producto');
+  if (selOc) selOc.innerHTML = prodOpts;
 }
 
-function cerrarSesionAdmin() {
-  registrarEventoAuditoria(1, 'Administrador General', 'ADMIN', 'CIERRE_SESION', 'AUTENTICACION', 'Cierre de sesión seguro en Consola Gerencial');
-  sessionStorage.removeItem('admin_authenticated');
-  window.location.reload();
-}
-
-// -------------------------------------------------------------
-// CRUD MEDICAMENTOS
-// -------------------------------------------------------------
 function renderCrudMedicamentos() {
   const tbody = document.getElementById('crud-medicamentos-body');
   if (!tbody) return;
-  tbody.innerHTML = '';
+  tbody.innerHTML = ADMIN.productos.map(p => {
+    const cond = Number(p.es_controlado) === 1
+      ? `<span class="px-2 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200 font-bold text-[10px]">${p.tipo_controlado}</span>`
+      : (Number(p.requiere_receta) === 1
+        ? '<span class="px-2 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200 font-bold text-[10px]">Receta Simple</span>'
+        : '<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold text-[10px]">Venta Directa</span>');
 
-  ADMIN_STATE.productos.forEach(p => {
-    let badgeCondicion = '';
-    if (p.condicion === 'VENTA_DIRECTA') {
-      badgeCondicion = '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">Venta Directa</span>';
-    } else if (p.condicion === 'RECETA_SIMPLE') {
-      badgeCondicion = '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200">Receta Simple</span>';
-    } else {
-      badgeCondicion = '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200">Receta Retenida (ISP)</span>';
-    }
-
-    const tr = document.createElement('tr');
-    tr.className = 'hover:bg-slate-50 transition-colors';
-    tr.innerHTML = `
-      <td class="py-3 px-4 font-mono font-bold text-slate-700">${p.codigo_isp}</td>
-      <td class="py-3 px-4">
-        <div class="font-extrabold text-slate-900">${p.nombre}</div>
-        <div class="text-[10px] text-slate-400">${p.lab || 'Laboratorio Chile'} • EAN: ${p.codigo_barra}</div>
-      </td>
-      <td class="py-3 px-4 text-slate-600">${p.principio}</td>
-      <td class="py-3 px-4">${badgeCondicion}</td>
-      <td class="py-3 px-4 text-right font-mono font-bold text-slate-900">$${(p.precio || 0).toLocaleString('es-CL')}</td>
-      <td class="py-3 px-4 text-center">
-        ${p.es_cenabast ? `<span class="badge-cenabast text-[10px] px-2 py-0.5 rounded font-bold">Max: $${(p.cenabast_max || p.precio).toLocaleString('es-CL')}</span>` : '<span class="text-slate-300">-</span>'}
-      </td>
-      <td class="py-3 px-4 text-center">
-        <div class="flex justify-center gap-1.5">
-          <button onclick="editarMedicamento(${p.id})" class="px-2.5 py-1 bg-slate-100 hover:bg-indigo-50 text-indigo-700 font-bold rounded border border-slate-300 hover:border-indigo-300 cursor-pointer">Editar</button>
-          <button onclick="eliminarMedicamento(${p.id})" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded border border-rose-200 cursor-pointer">Eliminar</button>
-        </div>
-      </td>
+    return `
+      <tr class="hover:bg-slate-50">
+        <td class="py-3 px-4">
+          <div class="font-mono font-bold text-slate-800">${escapeHtml(p.codigo_isp)}</div>
+          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${escapeHtml(p.tipo_producto)}</span>
+        </td>
+        <td class="py-3 px-4">
+          <div class="font-extrabold text-slate-900">${escapeHtml(p.nombre)}</div>
+          <div class="text-[10px] text-slate-500">${escapeHtml(p.laboratorio)} · EAN: ${escapeHtml(p.codigo_barra)}</div>
+        </td>
+        <td class="py-3 px-4 text-slate-600">${escapeHtml(p.categoria_nombre || '')}</td>
+        <td class="py-3 px-4">${cond} ${Number(p.es_cenabast) === 1 ? `<div class="text-[10px] text-sky-700 font-bold mt-0.5">CENABAST ≤ ${formatCLP(p.precio_cenabast_max)}</div>` : ''}</td>
+        <td class="py-3 px-4 text-right font-mono">
+          <div class="text-[10px] text-slate-400">Costo: ${formatCLP(p.precio_costo)}</div>
+          <div class="font-bold text-slate-900">${formatCLP(p.precio_venta)}</div>
+        </td>
+        <td class="py-3 px-4 text-center font-mono font-bold ${p.alerta_reposicion ? 'text-rose-600' : 'text-emerald-700'}">
+          ${p.stock_total} / mín ${p.stock_minimo}
+        </td>
+        <td class="py-3 px-4 text-center">
+          <div class="flex justify-center gap-1">
+            <button type="button" onclick="editarMedicamento(${p.id})" class="px-2 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded font-bold cursor-pointer">Editar</button>
+            <button type="button" onclick="eliminarMedicamento(${p.id})" class="px-2 py-1 bg-rose-50 text-rose-700 border border-rose-200 rounded font-bold cursor-pointer">Eliminar</button>
+          </div>
+        </td>
+      </tr>
     `;
-    tbody.appendChild(tr);
-  });
+  }).join('');
 }
 
 function abrirModalNuevoMedicamento() {
   document.getElementById('med-id').value = '0';
-  document.getElementById('modal-med-titulo').textContent = 'Registrar Nuevo Medicamento en Catálogo';
+  document.getElementById('modal-med-titulo').textContent = 'Registrar Nuevo Medicamento / Insumo';
+  document.getElementById('med-tipo').value = 'MEDICAMENTO';
+  document.getElementById('med-isp').value = 'F-' + Math.floor(10000 + Math.random() * 89999);
+  document.getElementById('med-barra').value = '78000000' + Math.floor(1000 + Math.random() * 8999);
   document.getElementById('med-nombre').value = '';
   document.getElementById('med-principio').value = '';
   document.getElementById('med-lab').value = '';
-  document.getElementById('med-isp').value = 'F-' + Math.floor(10000 + Math.random() * 90000);
-  document.getElementById('med-barra').value = '78000000' + Math.floor(1000 + Math.random() * 9000);
+  document.getElementById('med-costo').value = '0';
   document.getElementById('med-precio').value = '';
   document.getElementById('med-condicion').value = 'VENTA_DIRECTA';
+  document.getElementById('med-stock-min').value = '10';
   document.getElementById('med-es-cenabast').checked = false;
   document.getElementById('box-cenabast-max').classList.add('hidden');
   document.getElementById('modal-medicamento').classList.remove('hidden');
 }
 
 function editarMedicamento(id) {
-  const p = ADMIN_STATE.productos.find(x => x.id === id);
+  const p = ADMIN.productos.find(x => Number(x.id) === Number(id));
   if (!p) return;
-
   document.getElementById('med-id').value = p.id;
-  document.getElementById('modal-med-titulo').textContent = 'Editar Medicamento & Precios: ' + p.nombre;
-  document.getElementById('med-nombre').value = p.nombre;
-  document.getElementById('med-principio').value = p.principio;
-  document.getElementById('med-lab').value = p.lab;
+  document.getElementById('modal-med-titulo').textContent = 'Editar: ' + p.nombre;
+  document.getElementById('med-tipo').value = p.tipo_producto || 'MEDICAMENTO';
+  document.getElementById('med-categoria').value = p.categoria_id || 1;
   document.getElementById('med-isp').value = p.codigo_isp;
   document.getElementById('med-barra').value = p.codigo_barra;
-  document.getElementById('med-precio').value = p.precio;
-  document.getElementById('med-condicion').value = p.condicion;
-  document.getElementById('med-es-cenabast').checked = p.es_cenabast;
+  document.getElementById('med-nombre').value = p.nombre;
+  document.getElementById('med-principio').value = p.principio_activo || '';
+  document.getElementById('med-lab').value = p.laboratorio || '';
+  document.getElementById('med-costo').value = p.precio_costo || 0;
+  document.getElementById('med-precio').value = p.precio_venta;
+  document.getElementById('med-stock-min').value = p.stock_minimo || 10;
 
-  const boxCena = document.getElementById('box-cenabast-max');
-  if (p.es_cenabast) {
-    boxCena.classList.remove('hidden');
-    document.getElementById('med-cenabast-max').value = p.cenabast_max || p.precio;
-  } else {
-    boxCena.classList.add('hidden');
-  }
+  let cond = 'VENTA_DIRECTA';
+  if (p.tipo_controlado === 'ESTUPEFACIENTE') cond = 'RECETA_CHEQUE';
+  else if (p.tipo_controlado === 'PSICOTROPICO' || Number(p.es_controlado) === 1) cond = 'RECETA_RETENIDA';
+  else if (Number(p.requiere_receta) === 1) cond = 'RECETA_SIMPLE';
+  document.getElementById('med-condicion').value = cond;
 
+  const isCena = Number(p.es_cenabast) === 1;
+  document.getElementById('med-es-cenabast').checked = isCena;
+  document.getElementById('box-cenabast-max').classList.toggle('hidden', !isCena);
+  document.getElementById('med-cenabast-max').value = p.precio_cenabast_max || p.precio_venta;
   document.getElementById('modal-medicamento').classList.remove('hidden');
 }
 
 function cerrarModalMedicamento() {
-  document.getElementById('modal-medicamento').classList.add('hidden');
+  document.getElementById('modal-medicamento')?.classList.add('hidden');
 }
 
 function toggleCenabastInput(checked) {
-  const box = document.getElementById('box-cenabast-max');
-  if (checked) {
-    box.classList.remove('hidden');
-    const precio = document.getElementById('med-precio').value;
-    document.getElementById('med-cenabast-max').value = precio;
-  } else {
-    box.classList.add('hidden');
+  document.getElementById('box-cenabast-max')?.classList.toggle('hidden', !checked);
+  if (checked && !document.getElementById('med-cenabast-max').value) {
+    document.getElementById('med-cenabast-max').value = document.getElementById('med-precio').value;
   }
 }
 
 async function guardarMedicamento() {
-  const id = parseInt(document.getElementById('med-id').value);
-  const nombre = document.getElementById('med-nombre').value.trim();
-  const principio = document.getElementById('med-principio').value.trim();
-  const lab = document.getElementById('med-lab').value.trim();
-  const isp = document.getElementById('med-isp').value.trim();
-  const barra = document.getElementById('med-barra').value.trim();
-  const precio = parseInt(document.getElementById('med-precio').value) || 0;
-  const condicion = document.getElementById('med-condicion').value;
   const esCenabast = document.getElementById('med-es-cenabast').checked;
-  const cenabastMax = esCenabast ? (parseInt(document.getElementById('med-cenabast-max').value) || precio) : null;
+  const payload = {
+    id: parseInt(document.getElementById('med-id').value, 10) || 0,
+    tipo_producto: document.getElementById('med-tipo').value,
+    categoria_id: parseInt(document.getElementById('med-categoria').value, 10) || 1,
+    codigo_isp: document.getElementById('med-isp').value.trim(),
+    codigo_barra: document.getElementById('med-barra').value.trim(),
+    nombre: document.getElementById('med-nombre').value.trim(),
+    principio_activo: document.getElementById('med-principio').value.trim(),
+    laboratorio: document.getElementById('med-lab').value.trim(),
+    precio_costo: parseInt(document.getElementById('med-costo').value, 10) || 0,
+    precio_venta: parseInt(document.getElementById('med-precio').value, 10) || 0,
+    condicion: document.getElementById('med-condicion').value,
+    stock_minimo: parseInt(document.getElementById('med-stock-min').value, 10) || 10,
+    es_cenabast: esCenabast ? 1 : 0,
+    precio_cenabast_max: esCenabast ? (parseInt(document.getElementById('med-cenabast-max').value, 10) || null) : null
+  };
 
-  if (!nombre || !isp || precio <= 0) {
-    alert('Por favor complete Nombre, Código ISP y un Precio válido.');
-    return;
-  }
-
-  if (id > 0) {
-    const item = ADMIN_STATE.productos.find(x => x.id === id);
-    if (item) {
-      item.nombre = nombre;
-      item.principio = principio;
-      item.lab = lab;
-      item.codigo_isp = isp;
-      item.codigo_barra = barra;
-      item.precio = precio;
-      item.condicion = condicion;
-      item.es_cenabast = esCenabast;
-      item.cenabast_max = cenabastMax;
-    }
-    mostrarToastAdmin(`Medicamento ${nombre} actualizado exitosamente.`, 'success');
-    registrarEventoAuditoria(1, 'Administrador General', 'ADMIN', 'MODIFICACION_FARMACO', 'CATALOGO_PRECIOS', `Actualización de datos y precio para ${nombre} ($${precio})`);
-  } else {
-    const maxId = ADMIN_STATE.productos.reduce((m, p) => Math.max(m, p.id || 0), 0);
-    const newId = maxId + 1;
-    ADMIN_STATE.productos.push({
-      id: newId,
-      nombre: nombre,
-      principio: principio,
-      lab: lab,
-      codigo_isp: isp,
-      codigo_barra: barra,
-      precio: precio,
-      condicion: condicion,
-      es_cenabast: esCenabast,
-      cenabast_max: cenabastMax,
-      lote_fefo: 'LT-' + isp,
-      vence: '2027-10-15',
-      stock_vitrina: 0,
-      stock_bodega: 0
-    });
-    mostrarToastAdmin(`Medicamento ${nombre} registrado en catálogo exitosamente.`, 'success');
-    registrarEventoAuditoria(1, 'Administrador General', 'ADMIN', 'CREACION_FARMACO', 'CATALOGO_PRECIOS', `Alta de nuevo medicamento ${nombre} (ISP: ${isp})`);
-  }
-
-  sincronizarStorageAdmin();
-  renderCrudMedicamentos();
-  renderSelectProductosLote();
-  renderLotesBodega();
-  actualizarKpisDashboard();
-  cerrarModalMedicamento();
-
-  // Backend MySQL
   try {
-    await fetch('../api/products/save.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, nombre, principio_activo: principio, laboratorio: lab, codigo_isp: isp, codigo_barra: barra, precio_venta: precio, condicion, es_cenabast: esCenabast, precio_cenabast_max: cenabastMax })
-    });
-  } catch (e) {}
+    const json = await apiFetch('../api/products/save.php', { method: 'POST', body: payload });
+    mostrarToastAdmin(json.message, 'success');
+    cerrarModalMedicamento();
+    await Promise.allSettled([cargarProductosDesdeBD(), cargarLotesDesdeBD(), cargarKpisDesdeBD()]);
+  } catch (err) {
+    mostrarToastAdmin(err.message, 'warning');
+  }
 }
 
 async function eliminarMedicamento(id) {
-  const p = ADMIN_STATE.productos.find(x => x.id === id);
-  if (!p) return;
-
-  if (!confirm(`¿Está seguro de eliminar el medicamento '${p.nombre}'?`)) return;
-
-  ADMIN_STATE.productos = ADMIN_STATE.productos.filter(x => x.id !== id);
-  sincronizarStorageAdmin();
-  renderCrudMedicamentos();
-  renderSelectProductosLote();
-  renderLotesBodega();
-  actualizarKpisDashboard();
-  mostrarToastAdmin(`Medicamento '${p.nombre}' eliminado del catálogo.`, 'info');
-  registrarEventoAuditoria(1, 'Administrador General', 'ADMIN', 'BAJA_FARMACO', 'CATALOGO_PRECIOS', `Eliminación del fármaco ${p.nombre} (ID: ${id})`);
-
+  if (!confirm('¿Confirmar eliminación o desactivación de este producto?')) return;
   try {
-    await fetch('../api/products/delete.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: id })
-    });
-  } catch (err) {}
+    const json = await apiFetch('../api/products/delete.php', { method: 'POST', body: { id } });
+    mostrarToastAdmin(json.message, json.warning ? 'warning' : 'success');
+    await Promise.allSettled([cargarProductosDesdeBD(), cargarLotesDesdeBD(), cargarKpisDesdeBD()]);
+  } catch (err) {
+    mostrarToastAdmin(err.message, 'warning');
+  }
 }
 
-// -------------------------------------------------------------
-// GESTIÓN DE LOTES FEFO Y BODEGA CENTRAL
-// -------------------------------------------------------------
-function renderSelectProductosLote() {
-  const sel = document.getElementById('lote-producto-select');
-  if (!sel) return;
-  sel.innerHTML = '';
-  ADMIN_STATE.productos.forEach(p => {
-    const opt = document.createElement('option');
-    opt.value = p.id;
-    opt.textContent = `${p.nombre} (${p.lab || 'Laboratorio'}) - Código ISP: ${p.codigo_isp}`;
-    sel.appendChild(opt);
-  });
-}
+// =============================================================================
+// 3. LOTES FEFO & ALERTAS DE REPOSICIÓN (RFP-04 / RFP-05)
+// =============================================================================
+async function cargarLotesDesdeBD() {
+  try {
+    const json = await apiFetch('../api/inventory/stock.php');
+    ADMIN.lotes = json.data || [];
+    ADMIN.alertasReposicion = json.alertas_reposicion || [];
 
-function renderLotesBodega() {
-  const tbody = document.getElementById('lotes-bodega-body');
-  if (!tbody) return;
-  tbody.innerHTML = '';
-
-  ADMIN_STATE.productos.forEach(p => {
-    let badgeFefo = '';
-    const venceStr = p.vence || '2027-10-15';
-    if (venceStr.includes('2026-09') || venceStr.includes('2026-10') || venceStr.includes('28/09/2026') || venceStr.includes('15/10/2026')) {
-      badgeFefo = '<span class="badge-fefo-critico text-[10px] px-2 py-0.5 rounded-full font-bold inline-flex items-center gap-1">🔴 Crítico (&lt;30 días)</span>';
-    } else if (venceStr.includes('2026')) {
-      badgeFefo = '<span class="badge-fefo-alerta text-[10px] px-2 py-0.5 rounded-full font-bold inline-flex items-center gap-1">🟡 Alerta (30-90 días)</span>';
-    } else {
-      badgeFefo = '<span class="badge-fefo-optimo text-[10px] px-2 py-0.5 rounded-full font-bold inline-flex items-center gap-1">🟢 Óptimo (&gt;90 días)</span>';
+    const box = document.getElementById('admin-alertas-reposicion-box');
+    const list = document.getElementById('admin-alertas-reposicion-list');
+    if (box && list) {
+      if (ADMIN.alertasReposicion.length > 0) {
+        box.classList.remove('hidden');
+        list.innerHTML = ADMIN.alertasReposicion.map(a =>
+          `<span class="px-2.5 py-1 rounded bg-rose-900/70 border border-rose-600 font-bold">${escapeHtml(a.nombre)}: ${a.stock_total} / mín. ${a.stock_minimo}</span>`
+        ).join('');
+      } else {
+        box.classList.add('hidden');
+      }
     }
 
-    const tr = document.createElement('tr');
-    tr.className = 'hover:bg-slate-50 transition-colors';
-    tr.innerHTML = `
-      <td class="py-3 px-4 font-mono font-bold text-slate-700">${p.codigo_isp}</td>
-      <td class="py-3 px-4">
-        <div class="font-extrabold text-slate-900">${p.nombre}</div>
-        <div class="text-[10px] text-slate-400">${p.lab || 'Laboratorio Chile'} • EAN: ${p.codigo_barra}</div>
-      </td>
-      <td class="py-3 px-4 font-mono font-bold text-indigo-700">${p.lote_fefo || ('LT-' + p.codigo_isp)}</td>
-      <td class="py-3 px-4 font-semibold text-slate-800">${p.vence || '2027-10-15'}</td>
-      <td class="py-3 px-4 text-center">${badgeFefo}</td>
-      <td class="py-3 px-4 text-center font-mono font-bold text-slate-800">${p.stock_bodega || 0} un.</td>
-      <td class="py-3 px-4 text-center font-mono font-bold ${(p.stock_vitrina || 0) <= 5 ? 'text-rose-600' : 'text-emerald-700'}">${p.stock_vitrina || 0} un.</td>
-      <td class="py-3 px-4 text-center">
-        <button onclick="transferirRapidoAdmin(${p.id})" class="px-2.5 py-1 bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 rounded-lg font-bold border border-slate-300 hover:border-emerald-300 transition-all text-[11px] cursor-pointer">
-          +10 a Vitrina
-        </button>
-      </td>
-    `;
-    tbody.appendChild(tr);
-  });
-}
+    const tbody = document.getElementById('lotes-bodega-body');
+    if (!tbody) return;
+    tbody.innerHTML = ADMIN.lotes.map(l => {
+      const dias = Number(l.dias_para_vencer);
+      const badge = l.estado_fefo === 'VENCIDO'
+        ? `<span class="px-2 py-0.5 rounded-full bg-slate-900 text-white text-[10px] font-bold">⛔ VENCIDO</span>`
+        : (l.estado_fefo === 'CRITICO_FEFO'
+          ? `<span class="badge-fefo-critico text-[10px] px-2 py-0.5 rounded-full">🔴 ${dias}d</span>`
+          : (l.estado_fefo === 'ALERTA_90'
+            ? `<span class="badge-fefo-alerta text-[10px] px-2 py-0.5 rounded-full">🟡 ${dias}d</span>`
+            : `<span class="badge-fefo-optimo text-[10px] px-2 py-0.5 rounded-full">🟢 ${dias}d</span>`));
 
-async function transferirRapidoAdmin(id) {
-  const prod = ADMIN_STATE.productos.find(p => p.id === id);
-  if (!prod) return;
-  const cantBodega = parseInt(prod.stock_bodega) || 0;
-  if (cantBodega < 10) {
-    mostrarToastAdmin(`Stock insuficiente en Bodega Central (${cantBodega} un. disponibles).`, 'warning');
-    return;
+      return `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-4 font-mono font-bold">${escapeHtml(l.codigo_isp)}</td>
+          <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(l.producto_nombre)}</td>
+          <td class="py-3 px-4 font-mono text-indigo-700 font-bold">${escapeHtml(l.numero_lote)}</td>
+          <td class="py-3 px-4 font-mono">${escapeHtml(l.fecha_vencimiento)}</td>
+          <td class="py-3 px-4 text-center">${badge}</td>
+          <td class="py-3 px-4 text-center font-mono font-bold">${l.stock_bodega}</td>
+          <td class="py-3 px-4 text-center font-mono font-bold text-emerald-700">${l.stock_vitrina}</td>
+          <td class="py-3 px-4 text-center">
+            <button type="button" onclick="transferirLoteAdmin(${l.id})" ${l.estado_fefo === 'VENCIDO' || Number(l.stock_bodega) <= 0 ? 'disabled' : ''} class="px-2.5 py-1 bg-slate-100 hover:bg-emerald-50 border border-slate-300 rounded-lg font-bold text-[11px] cursor-pointer disabled:opacity-40">+10 Vitrina</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  } catch (err) {
+    console.warn('Lotes:', err.message);
   }
-
-  prod.stock_bodega = cantBodega - 10;
-  prod.stock_vitrina = (parseInt(prod.stock_vitrina) || 0) + 10;
-  sincronizarStorageAdmin();
-  renderCrudMedicamentos();
-  renderLotesBodega();
-  actualizarKpisDashboard();
-  mostrarToastAdmin(`✓ 10 unidades de ${prod.nombre} transferidas a Vitrina exitosamente.`, 'success');
-  registrarEventoAuditoria(1, 'Administrador General', 'ADMIN', 'TRASLADO_VITRINA', 'INVENTARIO', `Traspaso rápido de 10 un. de ${prod.nombre} (Lote: ${prod.lote_fefo}) a vitrina`);
-
-  try {
-    await fetch('../api/inventory/transfer.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ producto_id: id, cantidad: 10, usuario_id: 1 })
-    });
-  } catch (err) {}
 }
 
 async function guardarNuevoLote() {
-  const prodId = parseInt(document.getElementById('lote-producto-select').value);
-  const numLote = document.getElementById('lote-numero').value.trim();
-  const vence = document.getElementById('lote-vencimiento').value;
-  const cantBodega = parseInt(document.getElementById('lote-cant-bodega').value) || 0;
-
-  if (!prodId || !numLote || !vence || cantBodega <= 0) {
-    alert('Por favor seleccione medicamento, ingrese número de lote, fecha de vencimiento y una cantidad válida.');
-    return;
-  }
-
-  const prod = ADMIN_STATE.productos.find(p => p.id === prodId);
-  if (prod) {
-    prod.stock_bodega = (parseInt(prod.stock_bodega) || 0) + cantBodega;
-    prod.lote_fefo = numLote;
-    prod.vence = vence;
-  }
-  sincronizarStorageAdmin();
-
-  ADMIN_STATE.movimientos.unshift({
-    folio: Math.floor(5000 + Math.random() * 5000),
-    fecha: new Date().toLocaleDateString('es-CL') + ' ' + new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }),
-    cajero: 'Recepción Bodega Central',
-    cliente: (prod ? prod.nombre : 'Medicamento') + ' (Lote: ' + numLote + ')',
-    prevision: 'Entrada Proveedor Laboratorio',
-    bruto: (prod ? prod.precio : 1000) * cantBodega,
-    total: cantBodega,
-    hash: 'ING-' + numLote + '-OK'
-  });
-  sincronizarStorageMovimientos();
-
-  renderCrudMedicamentos();
-  renderLotesBodega();
-  renderMovimientos();
-  actualizarKpisDashboard();
-  mostrarToastAdmin(`✓ Lote ${numLote} ingresado a Bodega Central (+${cantBodega} unidades).`, 'success');
-  registrarEventoAuditoria(1, 'Administrador General', 'ADMIN', 'RECEPCION_LOTE', 'BODEGA_FEFO', `Recepción de ${cantBodega} unidades del lote ${numLote} para ${(prod ? prod.nombre : 'fármaco')} (FEFO: ${vence})`);
-
-  document.getElementById('lote-numero').value = '';
-  document.getElementById('lote-cant-bodega').value = '50';
-
+  const payload = {
+    producto_id: parseInt(document.getElementById('lote-producto-select').value, 10),
+    numero_lote: document.getElementById('lote-numero').value.trim(),
+    fecha_vencimiento: document.getElementById('lote-vencimiento').value,
+    stock_bodega: parseInt(document.getElementById('lote-cant-bodega').value, 10) || 0,
+    stock_vitrina: 0
+  };
   try {
-    await fetch('../api/inventory/save_lot.php', {
+    const json = await apiFetch('../api/inventory/save_lot.php', { method: 'POST', body: payload });
+    mostrarToastAdmin(json.message, 'success');
+    document.getElementById('lote-numero').value = '';
+    await Promise.allSettled([cargarLotesDesdeBD(), cargarProductosDesdeBD(), cargarKpisDesdeBD()]);
+  } catch (err) {
+    mostrarToastAdmin(err.message, 'warning');
+  }
+}
+
+async function transferirLoteAdmin(loteId) {
+  try {
+    const json = await apiFetch('../api/inventory/transfer.php', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ producto_id: prodId, numero_lote: numLote, fecha_vencimiento: vence, stock_bodega: cantBodega, stock_vitrina: 0 })
+      body: { lote_id: loteId, cantidad: 10 }
     });
+    mostrarToastAdmin(json.message, 'success');
+    await Promise.allSettled([cargarLotesDesdeBD(), cargarProductosDesdeBD(), cargarKpisDesdeBD()]);
+  } catch (err) {
+    mostrarToastAdmin(err.message, 'warning');
+  }
+}
+
+// =============================================================================
+// 4. ÓRDENES DE COMPRA & PROVEEDORES (RFP-04)
+// =============================================================================
+async function cargarProveedoresDesdeBD() {
+  try {
+    const json = await apiFetch('../api/suppliers/list.php');
+    ADMIN.proveedores = json.data || [];
+    const sel = document.getElementById('oc-proveedor');
+    if (sel) {
+      sel.innerHTML = ADMIN.proveedores.map(p => `<option value="${p.id}">${escapeHtml(p.razon_social)} (${escapeHtml(p.rut)})</option>`).join('');
+    }
   } catch (err) {}
 }
 
-// -------------------------------------------------------------
-// KARDEX / MOVIMIENTOS
-// -------------------------------------------------------------
-function renderMovimientos() {
-  const tbody = document.getElementById('movimientos-body');
-  if (!tbody) return;
-  tbody.innerHTML = '';
+function abrirModalProveedor() { document.getElementById('modal-proveedor')?.classList.remove('hidden'); }
+function cerrarModalProveedor() { document.getElementById('modal-proveedor')?.classList.add('hidden'); }
 
-  ADMIN_STATE.movimientos.forEach(m => {
-    const tr = document.createElement('tr');
-    tr.className = 'hover:bg-slate-50 transition-colors';
-    tr.innerHTML = `
-      <td class="py-3 px-4 font-mono font-bold text-emerald-700">#${m.folio}</td>
-      <td class="py-3 px-4 font-mono text-slate-600">${m.fecha}</td>
-      <td class="py-3 px-4 font-medium text-slate-800">${m.cajero}</td>
-      <td class="py-3 px-4 text-slate-700">${m.cliente}</td>
-      <td class="py-3 px-4 font-semibold text-slate-800">${m.prevision}</td>
-      <td class="py-3 px-4 text-right font-mono text-slate-600">$${(m.bruto || 0).toLocaleString('es-CL')}</td>
-      <td class="py-3 px-4 text-right font-mono font-bold text-slate-900">$${(m.total || 0).toLocaleString('es-CL')}</td>
-      <td class="py-3 px-4 text-center">
-        <span class="font-mono text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded border border-slate-200">
-          ${m.hash}
-        </span>
-      </td>
-    `;
-    tbody.appendChild(tr);
-  });
+async function guardarProveedor() {
+  const payload = {
+    rut: document.getElementById('prov-rut').value.trim(),
+    razon_social: document.getElementById('prov-razon').value.trim(),
+    email: document.getElementById('prov-email').value.trim(),
+    telefono: document.getElementById('prov-tel').value.trim()
+  };
+  if (!validarRutChile(payload.rut)) {
+    mostrarToastAdmin('RUT de proveedor inválido (Módulo 11).', 'warning');
+    return;
+  }
+  try {
+    const json = await apiFetch('../api/suppliers/save.php', { method: 'POST', body: payload });
+    mostrarToastAdmin(json.message, 'success');
+    cerrarModalProveedor();
+    await cargarProveedoresDesdeBD();
+  } catch (err) {
+    mostrarToastAdmin(err.message, 'warning');
+  }
 }
 
-// -------------------------------------------------------------
-// USUARIOS Y PERSONAL (RBAC)
-// -------------------------------------------------------------
-function renderUsuarios() {
-  const tbody = document.getElementById('usuarios-body');
-  if (!tbody) return;
-  tbody.innerHTML = '';
+function agregarLineaOC() {
+  const prodId = parseInt(document.getElementById('oc-producto').value, 10);
+  const cantidad = parseInt(document.getElementById('oc-cantidad').value, 10) || 0;
+  const precio_unitario = parseInt(document.getElementById('oc-precio').value, 10) || 0;
+  const prod = ADMIN.productos.find(p => Number(p.id) === prodId);
+  if (!prod || cantidad <= 0 || precio_unitario <= 0) return;
 
-  ADMIN_STATE.usuarios.forEach(u => {
-    let badgeRol = '';
-    if (u.rol === 'ADMIN') {
-      badgeRol = '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-500/10 text-purple-400 border border-purple-500/30">Administrador General</span>';
-    } else if (u.rol === 'QUIMICO_FARMACEUTICO') {
-      badgeRol = '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">Químico Farmacéutico (Regente)</span>';
-    } else if (u.rol === 'BODEGUERO') {
-      badgeRol = '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">Operador Bodega FEFO</span>';
-    } else {
-      badgeRol = '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/30">Vendedor / Dispensador POS</span>';
+  ADMIN.ocBorrador.push({ producto_id: prodId, nombre: prod.nombre, cantidad, precio_unitario });
+  renderBorradorOC();
+}
+
+function quitarLineaOC(idx) {
+  ADMIN.ocBorrador.splice(idx, 1);
+  renderBorradorOC();
+}
+
+function renderBorradorOC() {
+  const el = document.getElementById('oc-borrador-items');
+  if (!el) return;
+  if (ADMIN.ocBorrador.length === 0) {
+    el.innerHTML = '<span class="text-slate-400">Sin ítems agregados aún a la orden de compra.</span>';
+    return;
+  }
+  let neto = 0;
+  el.innerHTML = ADMIN.ocBorrador.map((it, idx) => {
+    const sub = it.cantidad * it.precio_unitario;
+    neto += sub;
+    return `
+      <div class="flex justify-between items-center bg-white px-3 py-1.5 rounded-lg border border-slate-200">
+        <span><strong>${it.cantidad}x</strong> ${escapeHtml(it.nombre)} (${formatCLP(it.precio_unitario)} c/u)</span>
+        <div class="flex items-center gap-3">
+          <span class="font-mono font-bold">${formatCLP(sub)}</span>
+          <button type="button" onclick="quitarLineaOC(${idx})" class="text-rose-600 font-bold cursor-pointer">✕</button>
+        </div>
+      </div>
+    `;
+  }).join('') + `<div class="text-right font-mono font-bold text-slate-800 pt-1">Neto: ${formatCLP(neto)} · IVA 19%: ${formatCLP(neto * 0.19)} · Total: ${formatCLP(neto * 1.19)}</div>`;
+}
+
+async function emitirOrdenCompra() {
+  if (ADMIN.ocBorrador.length === 0) {
+    mostrarToastAdmin('Agregue al menos un ítem a la orden de compra.', 'warning');
+    return;
+  }
+  const payload = {
+    proveedor_id: parseInt(document.getElementById('oc-proveedor').value, 10),
+    fecha_esperada: document.getElementById('oc-fecha-esperada').value,
+    observaciones: document.getElementById('oc-observaciones').value.trim(),
+    items: ADMIN.ocBorrador
+  };
+  try {
+    const json = await apiFetch('../api/purchase_orders/save.php', { method: 'POST', body: payload });
+    mostrarToastAdmin(json.message, 'success');
+    ADMIN.ocBorrador = [];
+    document.getElementById('oc-observaciones').value = '';
+    renderBorradorOC();
+    await Promise.allSettled([cargarOrdenesCompraDesdeBD(), cargarKpisDesdeBD()]);
+  } catch (err) {
+    mostrarToastAdmin(err.message, 'warning');
+  }
+}
+
+async function cargarOrdenesCompraDesdeBD() {
+  try {
+    const json = await apiFetch('../api/purchase_orders/list.php');
+    ADMIN.ordenesCompra = json.data || [];
+    const tbody = document.getElementById('oc-table-body');
+    if (!tbody) return;
+    tbody.innerHTML = ADMIN.ordenesCompra.map(oc => {
+      const badge = oc.estado === 'RECIBIDA'
+        ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">Recibida</span>'
+        : (oc.estado === 'EMITIDA'
+          ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">Emitida</span>'
+          : '<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 font-bold">Cancelada</span>');
+      const detStr = (oc.detalles || []).map(d => `${d.cantidad_solicitada}x ${d.producto_nombre}`).join(', ');
+      return `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-4 font-mono font-bold text-indigo-700">${escapeHtml(oc.folio_oc)}</td>
+          <td class="py-3 px-4"><strong>${escapeHtml(oc.proveedor_nombre)}</strong><div class="text-[10px] font-mono text-slate-400">${escapeHtml(oc.proveedor_rut)}</div></td>
+          <td class="py-3 px-4 font-mono">${escapeHtml(oc.fecha_emision)}</td>
+          <td class="py-3 px-4 text-slate-600 max-w-xs truncate" title="${escapeHtml(detStr)}">${escapeHtml(detStr)}</td>
+          <td class="py-3 px-4 text-right font-mono font-bold">${formatCLP(oc.total)}</td>
+          <td class="py-3 px-4 text-center">${badge}</td>
+          <td class="py-3 px-4 text-center">
+            ${oc.estado === 'EMITIDA' ? `
+              <button type="button" onclick="recepcionarOC(${oc.id})" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded font-bold text-[10px] cursor-pointer">✓ Recepcionar</button>
+              <button type="button" onclick="cancelarOC(${oc.id})" class="px-2 py-1 bg-rose-50 text-rose-700 border border-rose-200 rounded font-bold text-[10px] cursor-pointer">✕</button>
+            ` : '<span class="text-slate-400 text-[10px]">Cerrada</span>'}
+          </td>
+        </tr>
+      `;
+    }).join('');
+  } catch (err) {}
+}
+
+async function recepcionarOC(ocId) {
+  if (!confirm('¿Confirmar recepción de mercadería e ingreso automático de lotes FEFO a Bodega Central?')) return;
+  try {
+    const json = await apiFetch('../api/purchase_orders/receive.php', {
+      method: 'POST',
+      body: { orden_compra_id: ocId }
+    });
+    mostrarToastAdmin(json.message, 'success');
+    await Promise.allSettled([cargarOrdenesCompraDesdeBD(), cargarLotesDesdeBD(), cargarProductosDesdeBD(), cargarKpisDesdeBD()]);
+  } catch (err) {
+    mostrarToastAdmin(err.message, 'warning');
+  }
+}
+
+async function cancelarOC(ocId) {
+  if (!confirm('¿Cancelar esta Orden de Compra?')) return;
+  try {
+    const json = await apiFetch('../api/purchase_orders/save.php', { method: 'POST', body: { action: 'cancel', id: ocId } });
+    mostrarToastAdmin(json.message, 'info');
+    await Promise.allSettled([cargarOrdenesCompraDesdeBD(), cargarKpisDesdeBD()]);
+  } catch (err) {
+    mostrarToastAdmin(err.message, 'warning');
+  }
+}
+
+// =============================================================================
+// 5. CONVENIOS ISAPRES Y SEGUROS (RFP-08)
+// =============================================================================
+async function cargarConveniosDesdeBD() {
+  try {
+    const json = await apiFetch('../api/agreements/list.php');
+    ADMIN.convenios = json.data || [];
+    const tbody = document.getElementById('convenios-table-body');
+    if (!tbody) return;
+    tbody.innerHTML = ADMIN.convenios.map(c => `
+      <tr class="hover:bg-slate-50">
+        <td class="py-3 px-4 font-mono font-bold text-slate-700">${escapeHtml(c.codigo)}</td>
+        <td class="py-3 px-4"><strong>${escapeHtml(c.nombre)}</strong><div class="text-[10px] text-slate-500">${escapeHtml(c.cobertura_detalle || '')}</div></td>
+        <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-sky-50 text-sky-800 font-bold text-[10px]">${escapeHtml(c.tipo)}</span></td>
+        <td class="py-3 px-4 text-center font-mono font-black text-emerald-700">${Number(c.porcentaje_descuento)}%</td>
+        <td class="py-3 px-4 text-right font-mono">${c.tope_monto ? formatCLP(c.tope_monto) : 'Sin tope'}</td>
+        <td class="py-3 px-4 text-center">
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${Number(c.activo) === 1 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">${Number(c.activo) === 1 ? 'ACTIVO' : 'INACTIVO'}</span>
+        </td>
+        <td class="py-3 px-4 text-center">
+          <button type="button" onclick="editarConvenio(${c.id})" class="px-2 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded font-bold cursor-pointer">Editar</button>
+          <button type="button" onclick="toggleConvenio(${c.id})" class="px-2 py-1 bg-slate-100 text-slate-700 border border-slate-300 rounded font-bold cursor-pointer">${Number(c.activo) === 1 ? 'Desactivar' : 'Activar'}</button>
+        </td>
+      </tr>
+    `).join('');
+  } catch (err) {}
+}
+
+function abrirModalConvenio() {
+  document.getElementById('conv-id').value = '0';
+  document.getElementById('modal-conv-titulo').textContent = 'Nuevo Convenio Isapre / Seguro';
+  document.getElementById('conv-codigo').value = '';
+  document.getElementById('conv-nombre').value = '';
+  document.getElementById('conv-tipo').value = 'ISAPRE';
+  document.getElementById('conv-pct').value = '25';
+  document.getElementById('conv-tope').value = '';
+  document.getElementById('conv-detalle').value = '';
+  document.getElementById('modal-convenio').classList.remove('hidden');
+}
+
+function editarConvenio(id) {
+  const c = ADMIN.convenios.find(x => Number(x.id) === Number(id));
+  if (!c) return;
+  document.getElementById('conv-id').value = c.id;
+  document.getElementById('modal-conv-titulo').textContent = 'Editar Convenio: ' + c.nombre;
+  document.getElementById('conv-codigo').value = c.codigo;
+  document.getElementById('conv-nombre').value = c.nombre;
+  document.getElementById('conv-tipo').value = c.tipo;
+  document.getElementById('conv-pct').value = c.porcentaje_descuento;
+  document.getElementById('conv-tope').value = c.tope_monto || '';
+  document.getElementById('conv-detalle').value = c.cobertura_detalle || '';
+  document.getElementById('modal-convenio').classList.remove('hidden');
+}
+
+function cerrarModalConvenio() { document.getElementById('modal-convenio')?.classList.add('hidden'); }
+
+async function guardarConvenio() {
+  const payload = {
+    id: parseInt(document.getElementById('conv-id').value, 10) || 0,
+    codigo: document.getElementById('conv-codigo').value.trim(),
+    nombre: document.getElementById('conv-nombre').value.trim(),
+    tipo: document.getElementById('conv-tipo').value,
+    porcentaje_descuento: parseFloat(document.getElementById('conv-pct').value) || 0,
+    tope_monto: document.getElementById('conv-tope').value ? parseInt(document.getElementById('conv-tope').value, 10) : null,
+    cobertura_detalle: document.getElementById('conv-detalle').value.trim()
+  };
+  try {
+    const json = await apiFetch('../api/agreements/save.php', { method: 'POST', body: payload });
+    mostrarToastAdmin(json.message, 'success');
+    cerrarModalConvenio();
+    await cargarConveniosDesdeBD();
+  } catch (err) {
+    mostrarToastAdmin(err.message, 'warning');
+  }
+}
+
+async function toggleConvenio(id) {
+  try {
+    const json = await apiFetch('../api/agreements/save.php', { method: 'POST', body: { action: 'toggle_status', id } });
+    mostrarToastAdmin(json.message, 'info');
+    await cargarConveniosDesdeBD();
+  } catch (err) {
+    mostrarToastAdmin(err.message, 'warning');
+  }
+}
+
+// =============================================================================
+// 6. HISTORIAL VENTAS DTE (RFP-06 / RFP-07)
+// =============================================================================
+async function cargarMovimientosDesdeBD() {
+  const tipo = document.getElementById('filtro-dte-tipo')?.value || 'TODOS';
+  try {
+    const json = await apiFetch(`../api/movements/list.php?tipo_dte=${encodeURIComponent(tipo)}`);
+    ADMIN.movimientos = json.data || [];
+    const tbody = document.getElementById('movimientos-body');
+    if (!tbody) return;
+    tbody.innerHTML = ADMIN.movimientos.map(m => `
+      <tr class="hover:bg-slate-50">
+        <td class="py-3 px-4">
+          <div class="font-mono font-bold text-emerald-700">#${m.folio_dte}</div>
+          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${Number(m.codigo_sii) === 33 ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-100 text-slate-700'}">${Number(m.codigo_sii) === 33 ? 'FACTURA 33' : 'BOLETA 39'}</span>
+        </td>
+        <td class="py-3 px-4 font-mono text-slate-600">${escapeHtml(m.fecha_hora)}</td>
+        <td class="py-3 px-4">${escapeHtml(m.cajero_nombre || '')}</td>
+        <td class="py-3 px-4"><strong>${escapeHtml(m.nombre_cliente)}</strong><div class="text-[10px] font-mono text-slate-400">${escapeHtml(m.rut_cliente)}</div></td>
+        <td class="py-3 px-4 text-xs">${escapeHtml(m.convenio_salud)}${m.seguro_nombre ? ' + ' + escapeHtml(m.seguro_nombre) : ''}</td>
+        <td class="py-3 px-4 text-right font-mono text-slate-500">${formatCLP(m.monto_neto)} / ${formatCLP(m.monto_iva)}</td>
+        <td class="py-3 px-4 text-right font-mono font-black text-slate-900">${formatCLP(m.copago_total)}</td>
+        <td class="py-3 px-4 text-center font-mono text-[10px] text-slate-500">${escapeHtml(String(m.timbre_ted_hash || '').slice(0, 14))}...</td>
+      </tr>
+    `).join('');
+  } catch (err) {}
+}
+
+// =============================================================================
+// 7. USUARIOS (RFP-01) Y ROLES/PERMISOS (RFP-02)
+// =============================================================================
+async function cargarRolesDesdeBD() {
+  try {
+    const json = await apiFetch('../api/roles/list.php');
+    ADMIN.roles = json.data || [];
+    ADMIN.catalogoPermisos = json.catalogo_permisos || [];
+
+    const selRol = document.getElementById('usr-rol-id');
+    if (selRol) {
+      selRol.innerHTML = ADMIN.roles
+        .filter(r => Number(r.activo) === 1)
+        .map(r => `<option value="${r.id}">${escapeHtml(r.nombre)} (${escapeHtml(r.codigo)})</option>`)
+        .join('');
     }
+    renderRoles();
+  } catch (err) {}
+}
 
-    const tr = document.createElement('tr');
-    tr.className = 'hover:bg-[#181a22] transition-colors border-b border-[#1e2128]';
-    tr.innerHTML = `
-      <td class="py-3 px-4">
-        <div class="flex items-center gap-2.5">
-          <div class="w-7 h-7 rounded-lg bg-[#22252e] border border-[#2d323f] flex items-center justify-center font-bold text-xs text-white shrink-0">
-            ${u.nombre ? u.nombre.charAt(0).toUpperCase() : 'U'}
-          </div>
+function renderRoles() {
+  const grid = document.getElementById('roles-cards-grid');
+  if (!grid) return;
+  grid.innerHTML = ADMIN.roles.map(r => `
+    <div class="kpi-dark-card flex flex-col justify-between gap-3">
+      <div>
+        <div class="flex justify-between items-start gap-2">
           <div>
-            <span class="font-extrabold text-white text-xs block">${u.nombre}</span>
-            <span class="text-[10px] text-slate-500">ID #${u.id}</span>
+            <span class="text-[10px] font-mono text-indigo-400 font-bold">${escapeHtml(r.codigo)}</span>
+            <h3 class="text-base font-black text-white">${escapeHtml(r.nombre)}</h3>
           </div>
+          <span class="text-[10px] px-2 py-0.5 rounded-full font-bold ${Number(r.activo) === 1 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${r.total_usuarios} usuario(s)</span>
         </div>
-      </td>
-      <td class="py-3 px-4 font-mono font-bold text-slate-300">${u.rut}</td>
-      <td class="py-3 px-4 font-mono text-slate-400 text-xs">${u.email}</td>
-      <td class="py-3 px-4">${badgeRol}</td>
-      <td class="py-3 px-4 text-center">
-        <span class="inline-flex items-center gap-1.5 text-[10px] font-black px-2 py-0.5 rounded-full border ${u.activo ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-rose-500/10 text-rose-400 border-rose-500/30'}">
-          <span class="w-1.5 h-1.5 rounded-full ${u.activo ? 'bg-emerald-500' : 'bg-rose-500'}"></span>
-          ${u.activo ? 'ACTIVO' : 'INACTIVO'}
-        </span>
-      </td>
-      <td class="py-3 px-4 text-center">
-        <div class="flex items-center justify-center gap-1.5">
-          <button onclick="abrirModalCambiarPassword(${u.id})" title="Cambiar Contraseña de este Usuario" class="px-2 py-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center gap-1">
-            <span>🔑</span>
-            <span>Cambiar Clave</span>
-          </button>
-          <button onclick="abrirModalEditarUsuario(${u.id})" title="Modificar Datos" class="px-2 py-1 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center gap-1">
-            <span>✏️</span>
-            <span>Editar</span>
-          </button>
-          <button onclick="toggleEstadoUsuario(${u.id})" title="${u.activo ? 'Desactivar Cuenta' : 'Activar Cuenta'}" class="px-2 py-1 ${u.activo ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30' : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'} rounded-lg text-[10px] font-black transition-all cursor-pointer">
-            ${u.activo ? '🚫' : '✔'}
-          </button>
+        <p class="text-xs text-slate-400 mt-1">${escapeHtml(r.descripcion || '')}</p>
+        <div class="flex flex-wrap gap-1 mt-3">
+          ${(r.permisos || []).map(p => `<span class="text-[10px] font-mono px-2 py-0.5 rounded bg-[#1b1e28] text-slate-300 border border-[#2b303c]">${escapeHtml(p)}</span>`).join('')}
         </div>
-      </td>
-    `;
-    tbody.appendChild(tr);
-  });
+      </div>
+      <div class="pt-3 border-t border-[#1e2128] flex justify-end">
+        <button type="button" onclick="editarRol(${r.id})" class="px-3 py-1.5 bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 border border-indigo-500/30 rounded-lg text-xs font-bold cursor-pointer">Editar Permisos</button>
+      </div>
+    </div>
+  `).join('');
 }
 
-function abrirModalNuevoUsuario() {
-  document.getElementById('modal-usuario').classList.remove('hidden');
+function renderPermisosCheckboxes(selected = []) {
+  const box = document.getElementById('rol-permisos-checkboxes');
+  if (!box) return;
+  box.innerHTML = ADMIN.catalogoPermisos.map(p => `
+    <label class="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer">
+      <input type="checkbox" class="rol-perm-cb" value="${escapeHtml(p.key)}" ${selected.includes(p.key) ? 'checked' : ''}>
+      <span>${escapeHtml(p.label)}</span>
+    </label>
+  `).join('');
 }
 
-function cerrarModalUsuario() {
-  document.getElementById('modal-usuario').classList.add('hidden');
+function abrirModalRol() {
+  document.getElementById('rol-id-hidden').value = '0';
+  document.getElementById('modal-rol-titulo').textContent = 'Crear Nuevo Rol';
+  document.getElementById('rol-codigo').value = '';
+  document.getElementById('rol-codigo').disabled = false;
+  document.getElementById('rol-nombre').value = '';
+  document.getElementById('rol-descripcion').value = '';
+  renderPermisosCheckboxes(['pos', 'turnos']);
+  document.getElementById('modal-rol').classList.remove('hidden');
 }
 
-async function guardarNuevoUsuario() {
-  const rut = document.getElementById('usr-rut').value.trim();
-  const nombre = document.getElementById('usr-nombre').value.trim();
-  const email = document.getElementById('usr-email').value.trim();
-  const rol = document.getElementById('usr-rol').value;
-  const pass = document.getElementById('usr-pass').value.trim();
+function editarRol(id) {
+  const r = ADMIN.roles.find(x => Number(x.id) === Number(id));
+  if (!r) return;
+  document.getElementById('rol-id-hidden').value = r.id;
+  document.getElementById('modal-rol-titulo').textContent = 'Editar Rol: ' + r.nombre;
+  document.getElementById('rol-codigo').value = r.codigo;
+  document.getElementById('rol-codigo').disabled = true;
+  document.getElementById('rol-nombre').value = r.nombre;
+  document.getElementById('rol-descripcion').value = r.descripcion || '';
+  renderPermisosCheckboxes(r.permisos || []);
+  document.getElementById('modal-rol').classList.remove('hidden');
+}
 
-  if (!rut || !nombre || !email) {
-    alert('Por favor complete RUT, Nombre Completo y Correo Institucional.');
-    return;
+function cerrarModalRol() { document.getElementById('modal-rol')?.classList.add('hidden'); }
+
+async function guardarRol() {
+  const permisos = Array.from(document.querySelectorAll('.rol-perm-cb:checked')).map(cb => cb.value);
+  const payload = {
+    id: parseInt(document.getElementById('rol-id-hidden').value, 10) || 0,
+    codigo: document.getElementById('rol-codigo').value.trim(),
+    nombre: document.getElementById('rol-nombre').value.trim(),
+    descripcion: document.getElementById('rol-descripcion').value.trim(),
+    permisos
+  };
+  try {
+    const json = await apiFetch('../api/roles/save.php', { method: 'POST', body: payload });
+    mostrarToastAdmin(json.message, 'success');
+    cerrarModalRol();
+    await cargarRolesDesdeBD();
+  } catch (err) {
+    mostrarToastAdmin(err.message, 'warning');
   }
-
-  const maxId = ADMIN_STATE.usuarios.reduce((m, u) => Math.max(m, u.id || 0), 0);
-  const newId = maxId + 1;
-  ADMIN_STATE.usuarios.push({
-    id: newId,
-    rut: rut,
-    nombre: nombre,
-    email: email,
-    rol: rol,
-    pass: pass || 'inacap2026',
-    activo: true
-  });
-  sincronizarStorageUsuarios();
-  renderUsuarios();
-  mostrarToastAdmin(`Trabajador ${nombre} registrado exitosamente.`, 'success');
-  registrarEventoAuditoria(1, 'Administrador General', 'ADMIN', 'CREACION_USUARIO', 'USUARIOS_RBAC', `Alta de trabajador ${nombre} con perfil ${rol}`);
-  cerrarModalUsuario();
-
-  document.getElementById('usr-rut').value = '';
-  document.getElementById('usr-nombre').value = '';
-  document.getElementById('usr-email').value = '';
-  document.getElementById('usr-pass').value = '';
-
-  try {
-    await fetch('../api/users/save.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ rut, nombre, email, rol, password: pass || 'inacap2026', activo: 1 })
-    });
-  } catch (err) {}
-}
-
-function toggleEstadoUsuario(id) {
-  const u = ADMIN_STATE.usuarios.find(x => x.id === id);
-  if (!u) return;
-  u.activo = !u.activo;
-  sincronizarStorageUsuarios();
-  renderUsuarios();
-  mostrarToastAdmin(`Estado de ${u.nombre} modificado a ${u.activo ? 'Activo' : 'Inactivo'}.`, 'info');
-  registrarEventoAuditoria(1, 'Administrador General', 'ADMIN', 'MODIFICACION_USUARIO', 'USUARIOS_RBAC', `Cambio de estado para ${u.nombre} a ${u.activo ? 'Activo' : 'Inactivo'}`);
-}
-
-// -------------------------------------------------------------
-// KPIS Y UTILIDADES
-// -------------------------------------------------------------
-async function cargarProductosDesdeBD() {
-  try {
-    const res = await fetch('../api/products/list.php');
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const json = await res.json();
-    if (json.success && Array.isArray(json.data) && json.data.length > 0) {
-      ADMIN_STATE.productos = json.data.map(p => {
-        let cond = 'VENTA_DIRECTA';
-        if (parseInt(p.es_controlado) === 1) cond = 'RECETA_RETENIDA';
-        else if (parseInt(p.requiere_receta) === 1) cond = 'RECETA_SIMPLE';
-
-        return {
-          id: parseInt(p.id),
-          codigo_isp: p.codigo_isp || '',
-          codigo_barra: p.codigo_barra || '',
-          nombre: p.nombre || '',
-          principio: p.principio_activo || '',
-          lab: p.laboratorio || '',
-          precio: parseInt(p.precio_venta) || 0,
-          cenabast_max: p.precio_cenabast_max ? parseInt(p.precio_cenabast_max) : null,
-          es_cenabast: parseInt(p.es_cenabast) === 1,
-          condicion: cond,
-          stock_vitrina: parseInt(p.total_vitrina) || 0,
-          stock_bodega: parseInt(p.total_bodega) || 0,
-          lote_fefo: p.lote_fefo_asignado || ('LT-' + (p.codigo_isp || 'FEFO')),
-          vence: p.lote_fefo_vencimiento || '2027-10-15'
-        };
-      });
-      sincronizarStorageAdmin();
-    }
-  } catch (err) {}
 }
 
 async function cargarUsuariosDesdeBD() {
   try {
-    const res = await fetch('../api/users/list.php');
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const json = await res.json();
-    const list = json.users || json.data || [];
-    if (json.success && Array.isArray(list) && list.length > 0) {
-      ADMIN_STATE.usuarios = list.map(u => ({
-        id: parseInt(u.id),
-        rut: u.rut,
-        nombre: u.nombre,
-        email: u.email,
-        rol: u.rol,
-        pass: '••••••••',
-        activo: parseInt(u.activo) === 1
-      }));
-      sincronizarStorageUsuarios();
-      renderUsuarios();
-    }
-  } catch (err) {
-    console.warn('Error cargando usuarios desde BD:', err);
-  }
-}
-
-async function cargarMovimientosDesdeBD() {
-  try {
-    const res = await fetch('../api/movements/list.php');
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const json = await res.json();
-    if (json.success && Array.isArray(json.data) && json.data.length > 0) {
-      ADMIN_STATE.movimientos = json.data.map(m => ({
-        folio: parseInt(m.folio_dte),
-        fecha: m.fecha_hora,
-        cajero: m.cajero_nombre || 'Vicente Flores',
-        cliente: `${m.rut_cliente || '11.111.111-1'}`,
-        prevision: m.convenio_salud || 'Particular',
-        bruto: parseInt(m.monto_bruto) || 0,
-        total: parseInt(m.monto_total) || 0,
-        hash: m.sii_ted_token || 'TED-OK'
-      }));
-      sincronizarStorageMovimientos();
-    }
+    const json = await apiFetch('../api/users/list.php');
+    ADMIN.usuarios = json.data || [];
+    const tbody = document.getElementById('usuarios-body');
+    if (!tbody) return;
+    tbody.innerHTML = ADMIN.usuarios.map(u => {
+      const activo = Number(u.activo) === 1;
+      return `
+        <tr class="hover:bg-[#181a22]">
+          <td class="py-3 px-4 font-bold text-white">${escapeHtml(u.nombre)}</td>
+          <td class="py-3 px-4 font-mono">${escapeHtml(u.rut)}</td>
+          <td class="py-3 px-4 font-mono text-slate-400">${escapeHtml(u.email)}</td>
+          <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-bold text-[10px]">${escapeHtml(u.rol_nombre || u.rol)}</span></td>
+          <td class="py-3 px-4 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${activo ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${activo ? 'ACTIVO' : 'INACTIVO'}</span></td>
+          <td class="py-3 px-4 text-center">
+            <div class="flex justify-center gap-1">
+              <button type="button" onclick="abrirModalEditarUsuario(${u.id})" class="px-2 py-1 bg-indigo-500/20 text-indigo-300 rounded font-bold cursor-pointer">Editar</button>
+              <button type="button" onclick="abrirModalCambiarPassword(${u.id})" class="px-2 py-1 bg-amber-500/20 text-amber-300 rounded font-bold cursor-pointer">Clave</button>
+              <button type="button" onclick="toggleEstadoUsuario(${u.id})" class="px-2 py-1 ${activo ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'} rounded font-bold cursor-pointer">${activo ? 'Desactivar' : 'Activar'}</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
   } catch (err) {}
 }
 
-async function cargarKpisDesdeBD() {
-  try {
-    const res = await fetch('../api/dashboard/kpis.php');
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const json = await res.json();
-    if (json.success && json.kpis) actualizarKpisEnPantalla(json.kpis);
-  } catch (err) {
-    actualizarKpisDashboard();
-  }
-}
-
-function actualizarKpisDashboard() {
-  const totalProds = ADMIN_STATE.productos.length;
-  const totalBodega = ADMIN_STATE.productos.reduce((sum, p) => sum + (parseInt(p.stock_bodega) || 0), 0);
-  const totalVitrina = ADMIN_STATE.productos.reduce((sum, p) => sum + (parseInt(p.stock_vitrina) || 0), 0);
-  const ventasHoy = ADMIN_STATE.movimientos.reduce((sum, m) => sum + (parseInt(m.total) || 0), 0);
-
-  actualizarKpisEnPantalla({
-    total_farmacos_activos: totalProds,
-    stock_bodega_total: totalBodega,
-    stock_vitrina_total: totalVitrina,
-    ventas_totales_hoy: ventasHoy
-  });
-}
-
-function actualizarKpisEnPantalla(kpis) {
-  const elVentas = document.getElementById('kpi-ventas-hoy');
-  if (elVentas && kpis.ventas_totales_hoy !== undefined) {
-    elVentas.textContent = '$' + parseInt(kpis.ventas_totales_hoy).toLocaleString('es-CL');
-  }
-  const elFarmacos = document.getElementById('kpi-farmacos-activos');
-  if (elFarmacos && kpis.total_farmacos_activos !== undefined) {
-    elFarmacos.textContent = kpis.total_farmacos_activos;
-  }
-  const elBodega = document.getElementById('kpi-stock-bodega');
-  if (elBodega && kpis.stock_bodega_total !== undefined) {
-    elBodega.textContent = parseInt(kpis.stock_bodega_total).toLocaleString('es-CL') + ' un.';
-  }
-}
-
-function descargarArchivoAdmin(contenido, nombreArchivo, mimeType) {
-  const blob = new Blob([contenido], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = nombreArchivo;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-
-function exportarReporteSII() {
-  const bom = '\uFEFF';
-  let csvSII = 'SERVICIO DE IMPUESTOS INTERNOS (SII) - REPUBLICA DE CHILE\n';
-  csvSII += 'REGISTRO DE COMPRAS Y VENTAS (RCV) - LIBRO ELECTRONICO DE VENTAS DTE 2026\n';
-  csvSII += 'RUT Emisor: 77.892.341-K;Razon Social: FarmaRed SpA;Sucursal: Santiago Centro - Alameda #1020;Periodo: Noviembre 2026\n\n';
-  csvSII += 'Folio DTE;Tipo Documento;Fecha y Hora;RUT Receptor;Nombre Receptor / Paciente;Prevision / Convenio;Monto Exento;Monto Neto;IVA Debito Fiscal (19%);Total Facturado ($);Metodo Pago;Timbre TED SHA-256;Estado SII\n';
-
-  const movs = ADMIN_STATE.movimientos && ADMIN_STATE.movimientos.length > 0 ? ADMIN_STATE.movimientos : [
-    { folio: 4829, fecha: '24/11/2026 10:20', cajero: 'Vicente Flores', cliente: 'Juan Alberto Perez Soto (12.345.678-9)', prevision: 'Isapre Banmedica', bruto: 18490, total: 6940, hash: 'TED-04829-OK' },
-    { folio: 4828, fecha: '24/11/2026 09:45', cajero: 'Vicente Flores', cliente: 'Maria Francisca Soto Cruz (18.765.432-1)', prevision: 'Isapre Consalud', bruto: 14500, total: 7250, hash: 'TED-04828-OK' },
-    { folio: 4827, fecha: '24/11/2026 08:50', cajero: 'Vicente Flores', cliente: 'Carlos Vera Silva (14.221.980-3)', prevision: 'Particular', bruto: 25000, total: 25000, hash: 'TED-04827-OK' }
-  ];
-
-  movs.forEach(m => {
-    const neto = Math.round(m.total / 1.19);
-    const iva = m.total - neto;
-    csvSII += `${m.folio};39 - BOLETA ELECTRONICA;${m.fecha};12.345.678-9;${m.cliente};${m.prevision || 'Particular'};0;${neto};${iva};${m.total};TARJETA_DEBITO;${m.hash || 'SHA256-TED-VERIFICADO'};ACEPTADO POR SII\n`;
-  });
-
-  csvSII += '\nRESUMEN DE CUADRATURA DTE:\n';
-  csvSII += 'Total Documentos Emitidos: ' + movs.length + ';Total Ventas Brutas: $39.190;Estado Cumplimiento Tributario: CONFORME SII\n';
-
-  descargarArchivoAdmin(bom + csvSII, 'Libro_Ventas_SII_FarmaRed_Admin_Nov2026.csv', 'text/csv;charset=utf-8;');
-  mostrarToastAdmin('📄 Libro de Ventas SII descargado exitosamente en formato CSV/Excel.', 'success');
-}
-
-function exportarReporteISP() {
-  const bom = '\uFEFF';
-  let csvISP = 'INSTITUTO DE SALUD PUBLICA DE CHILE (ISP) - DEPARTAMENTO DE POLITICAS FARMACEUTICAS\n';
-  csvISP += 'LIBRO ELECTRONICO OFICIAL DE CONTROLADOS (D.S. 404/1983 Y D.S. 405/1983)\n';
-  csvISP += 'Establecimiento: FarmaRed Farmacia Privada Sucursal Santiago Centro (Codigo Sanitario: FARMA-STGO-088)\n';
-  csvISP += 'Director Tecnico Quimico Farmaceutico: Sebastian Torres (Registro RNPI: 58.412)\n';
-  csvISP += 'Fecha de Fiscalizacion: 24/11/2026;Estado de Inmutabilidad: CADENA CRIPTOGRAFICA VALIDADA (SHA-256)\n\n';
-  csvISP += 'Folio Receta / Registro;Fecha y Hora;Tipo Movimiento;Codigo ISP;Farmaco Controlado;Principio Activo;Laboratorio;Lote Fabricante;Fecha Caducidad;RUT Medico Prescriptor;Nombre Medico Prescriptor;RNPI Medico;RUT Paciente;Nombre Paciente;Cantidad Egresada;Saldo Fisico Resultante;QF Responsable;Hash Criptografico SHA-256 (Inmutable);Hash Registro Anterior\n';
-
-  const controlados = [
-    { folio: 'REC-2026-0849', fecha: '24/11/2026 10:20', tipo: 'EGRESO_DISPENSACION', codigo: 'F-11200', farmaco: 'Clonazepam 2 mg (30 Comprimidos)', principio: 'Clonazepam', lab: 'Roche', lote: 'LT-CLO-2027-ISP', vence: '30/06/2027', rut_med: '8.765.432-1', med: 'Dr. Alejandro Morales Soto', rnpi: '44.912', rut_pac: '14.221.980-3', pac: 'Carlos Vera Silva', cant: 1, saldo: 12, qf: 'Sebastian Torres', hash: 'a3f89e14c029df47b2c91844a2b91094', prev: 'GENESIS-BLOQUE-0000000000000000' },
-    { folio: 'REC-2026-0850', fecha: '24/11/2026 09:45', tipo: 'EGRESO_DISPENSACION', codigo: 'F-09812', farmaco: 'Morfina Sulfato 10 mg/mL (1 Ampolla)', principio: 'Morfina Sulfato', lab: 'Sanderson', lote: 'LT-MOR-2026-ESP', vence: '31/12/2026', rut_med: '9.876.543-2', med: 'Dra. Patricia Valenzuela Gomez', rnpi: '29.840', rut_pac: '11.543.891-2', pac: 'Lucia Mendez Rojas', cant: 2, saldo: 4, qf: 'Sebastian Torres', hash: 'e5b22a07c918349fa812049ba187f4c0', prev: 'a3f89e14c029df47b2c91844a2b91094' },
-    { folio: 'ING-2026-0041', fecha: '23/11/2026 14:00', tipo: 'INGRESO_RECEPCION', codigo: 'F-11200', farmaco: 'Clonazepam 2 mg (30 Comprimidos)', principio: 'Clonazepam', lab: 'Roche', lote: 'LT-CLO-2027-ISP', vence: '30/06/2027', rut_med: 'NO_APLICA', med: 'Laboratorio Roche Chile SpA', rnpi: 'LAB-001', rut_pac: 'NO_APLICA', pac: 'Bodega Central FarmaRed', cant: 10, saldo: 13, qf: 'Sebastian Torres', hash: '7c8914b10294e09fba2149e8a0184b2c', prev: 'e5b22a07c918349fa812049ba187f4c0' }
-  ];
-
-  controlados.forEach(c => {
-    csvISP += `${c.folio};${c.fecha};${c.tipo};${c.codigo};${c.farmaco};${c.principio};${c.lab};${c.lote};${c.vence};${c.rut_med};${c.med};${c.rnpi};${c.rut_pac};${c.pac};${c.cant};${c.saldo};${c.qf};${c.hash};${c.prev}\n`;
-  });
-
-  csvISP += '\nFIRMA Y TIMBRE SANITARIO:\n';
-  csvISP += 'Certifico bajo fe de Químico Farmacéutico que los datos son verídicos y cumplen los Decretos 404 y 405 del MINSAL;Firma: Sebastian Torres;Director Técnico FarmaRed\n';
-
-  descargarArchivoAdmin(bom + csvISP, 'Balance_Oficial_Psicotropicos_ISP_Noviembre2026.csv', 'text/csv;charset=utf-8;');
-  mostrarToastAdmin('📊 Balance Sanitario Oficial ISP descargado exitosamente en formato Excel.', 'success');
-}
-
-function mostrarToastAdmin(msg, tipo = 'info') {
-  const c = document.getElementById('admin-toast-container');
-  if (!c) return;
-
-  const t = document.createElement('div');
-  t.className = `p-3.5 rounded-2xl shadow-xl border text-xs font-bold flex items-center gap-2 transform transition-all duration-300 animate-scale-up ${
-    tipo === 'success' ? 'bg-emerald-950 text-emerald-100 border-emerald-700' : 
-    tipo === 'warning' ? 'bg-amber-950 text-amber-100 border-amber-700' : 'bg-slate-900 text-white border-slate-700'
-  }`;
-  t.textContent = msg;
-
-  c.appendChild(t);
-  setTimeout(() => {
-    t.remove();
-  }, 4000);
-}
-
-
-// =============================================================================
-// FUNCIONES DE CONTROL DEL SIDEBAR COLAPSABLE (ESTILO PUMP FITNESS)
-// =============================================================================
-function toggleSidebarAdmin() {
-  const sidebar = document.getElementById('sidebar-admin');
-  const chevron = document.getElementById('sidebar-chevron');
-  if (!sidebar) return;
-
-  const isCollapsed = sidebar.classList.toggle('sidebar-collapsed');
-  if (isCollapsed) {
-    if (chevron) chevron.style.transform = 'rotate(180deg)';
-    localStorage.setItem('farma_sidebar_collapsed', 'true');
-  } else {
-    if (chevron) chevron.style.transform = 'rotate(0deg)';
-    localStorage.setItem('farma_sidebar_collapsed', 'false');
-  }
-}
-
-function toggleMobileSidebar() {
-  const sidebar = document.getElementById('sidebar-admin');
-  const backdrop = document.getElementById('mobile-sidebar-backdrop');
-  if (!sidebar) return;
-
-  const isHidden = sidebar.classList.contains('-translate-x-full');
-  if (isHidden) {
-    sidebar.classList.remove('-translate-x-full');
-    sidebar.classList.add('translate-x-0');
-    if (backdrop) backdrop.classList.remove('hidden');
-  } else {
-    sidebar.classList.add('-translate-x-full');
-    sidebar.classList.remove('translate-x-0');
-    if (backdrop) backdrop.classList.add('hidden');
-  }
-}
-
-// =============================================================================
-// FLUJO PROFESIONAL DE RECUPERACIÓN DE CUENTA VÍA ENLACE DE CORREO
-// =============================================================================
-function mostrarVistaLogin() {
-  document.getElementById('view-login').classList.remove('hidden');
-  document.getElementById('view-recuperar').classList.add('hidden');
-  document.getElementById('view-restablecer').classList.add('hidden');
-  document.getElementById('rec-simulacion-box').classList.add('hidden');
-}
-
-function mostrarVistaRecuperar() {
-  document.getElementById('view-login').classList.add('hidden');
-  document.getElementById('view-recuperar').classList.remove('hidden');
-  document.getElementById('view-restablecer').classList.add('hidden');
-  document.getElementById('rec-simulacion-box').classList.add('hidden');
-}
-
-function mostrarVistaRestablecer(token, email) {
-  document.getElementById('view-login').classList.add('hidden');
-  document.getElementById('view-recuperar').classList.add('hidden');
-  document.getElementById('view-restablecer').classList.remove('hidden');
-  
-  if (token) document.getElementById('restablecer-token').value = token;
-  if (email) {
-    document.getElementById('restablecer-email').value = email;
-    document.getElementById('restablecer-target-user').textContent = email;
-  }
-}
-
-async function solicitarEnlaceRecuperacion() {
-  const emailInput = document.getElementById('rec-email');
-  const email = emailInput ? emailInput.value.trim() : '';
-  const btn = document.getElementById('btn-solicitar-enlace');
-
-  if (!email || !email.includes('@')) {
-    alert('Por favor ingrese un correo electrónico institucional válido.');
-    return;
-  }
-
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = 'Enviando enlace seguro...';
-  }
-
-  try {
-    const res = await fetch('../api/auth/recover.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'request_link', email: email })
-    });
-    const json = await res.json();
-
-    if (json.success) {
-      // Mostrar tarjeta de simulación de correo
-      const box = document.getElementById('rec-simulacion-box');
-      const emailTarget = document.getElementById('rec-simulacion-target');
-      const btnAbrir = document.getElementById('btn-simular-abrir-correo');
-
-      if (emailTarget) emailTarget.textContent = json.email;
-      if (box) box.classList.remove('hidden');
-
-      if (btnAbrir) {
-        btnAbrir.onclick = () => {
-          mostrarVistaRestablecer(json.token, json.email);
-        };
-      }
-
-      mostrarToastAdmin(`📧 Enlace seguro enviado a ${json.email}`, 'success');
-    } else {
-      alert(json.message || 'Error al solicitar el enlace de recuperación.');
-    }
-  } catch (err) {
-    // Modo offline resiliente
-    const mockToken = 'mock_' + Math.random().toString(36).substring(2);
-    const box = document.getElementById('rec-simulacion-box');
-    const emailTarget = document.getElementById('rec-simulacion-target');
-    const btnAbrir = document.getElementById('btn-simular-abrir-correo');
-
-    if (emailTarget) emailTarget.textContent = email;
-    if (box) box.classList.remove('hidden');
-    if (btnAbrir) {
-      btnAbrir.onclick = () => {
-        mostrarVistaRestablecer(mockToken, email);
-      };
-    }
-    mostrarToastAdmin(`📧 Enlace seguro generado para ${email}`, 'success');
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = '📧 Enviar Enlace de Recuperación al Correo';
-    }
-  }
-}
-
-async function restablecerPasswordConEnlace() {
-  const token = document.getElementById('restablecer-token').value.trim();
-  const email = document.getElementById('restablecer-email').value.trim();
-  const pass1 = document.getElementById('restablecer-pass1').value.trim();
-  const pass2 = document.getElementById('restablecer-pass2').value.trim();
-
-  if (pass1.length < 6) {
-    alert('La nueva contraseña debe tener al menos 6 caracteres.');
-    return;
-  }
-
-  if (pass1 !== pass2) {
-    alert('Las contraseñas no coinciden. Verifique ambas casillas.');
-    return;
-  }
-
-  try {
-    const res = await fetch('../api/auth/recover.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'reset_with_token',
-        token: token,
-        email: email,
-        nueva_password: pass1
-      })
-    });
-    const json = await res.json();
-
-    if (json.success) {
-      // Actualizar localmente si existe
-      const u = ADMIN_STATE.usuarios.find(x => x.email === email);
-      if (u) u.pass = pass1;
-      sincronizarStorageUsuarios();
-
-      alert('✅ ¡Contraseña restablecida exitosamente en la base de datos! Ahora puedes iniciar sesión con tu nueva contraseña.');
-      
-      // Llenar campos de login y volver
-      const elLoginEmail = document.getElementById('login-email');
-      const elLoginPass = document.getElementById('login-password');
-      if (elLoginEmail) elLoginEmail.value = email;
-      if (elLoginPass) elLoginPass.value = pass1;
-
-      mostrarVistaLogin();
-    } else {
-      alert(json.message || 'No fue posible restablecer la contraseña.');
-    }
-  } catch (err) {
-    const u = ADMIN_STATE.usuarios.find(x => x.email === email);
-    if (u) u.pass = pass1;
-    sincronizarStorageUsuarios();
-    alert('✅ Contraseña actualizada exitosamente. Inicie sesión.');
-    mostrarVistaLogin();
-  }
-}
-
-// =============================================================================
-// GESTIÓN DE USUARIOS Y CAMBIO DE CONTRASEÑA POR ADMINISTRADOR
-// =============================================================================
-let usuarioSeleccionadoPassword = null;
-
 function abrirModalNuevoUsuario() {
-  document.getElementById('modal-usr-titulo').textContent = 'Registrar Nuevo Trabajador';
   document.getElementById('usr-id-hidden').value = '0';
+  document.getElementById('modal-usr-titulo').textContent = 'Registrar Nuevo Usuario';
   document.getElementById('usr-rut').value = '';
   document.getElementById('usr-nombre').value = '';
   document.getElementById('usr-email').value = '';
-  document.getElementById('usr-rol').value = 'VENDEDOR';
-  document.getElementById('usr-pass').value = 'inacap2026';
-  document.getElementById('modal-usuario').classList.remove('hidden');
-}
-
-function abrirModalEditarUsuario(id) {
-  const u = ADMIN_STATE.usuarios.find(x => x.id === id);
-  if (!u) return;
-
-  document.getElementById('modal-usr-titulo').textContent = 'Modificar Datos de Trabajador';
-  document.getElementById('usr-id-hidden').value = u.id;
-  document.getElementById('usr-rut').value = u.rut;
-  document.getElementById('usr-nombre').value = u.nombre;
-  document.getElementById('usr-email').value = u.email;
-  document.getElementById('usr-rol').value = u.rol;
   document.getElementById('usr-pass').value = '';
   document.getElementById('modal-usuario').classList.remove('hidden');
 }
 
-function cerrarModalUsuario() {
-  document.getElementById('modal-usuario').classList.add('hidden');
+function abrirModalEditarUsuario(id) {
+  const u = ADMIN.usuarios.find(x => Number(x.id) === Number(id));
+  if (!u) return;
+  document.getElementById('usr-id-hidden').value = u.id;
+  document.getElementById('modal-usr-titulo').textContent = 'Editar Usuario: ' + u.nombre;
+  document.getElementById('usr-rut').value = u.rut;
+  document.getElementById('usr-nombre').value = u.nombre;
+  document.getElementById('usr-email').value = u.email;
+  document.getElementById('usr-rol-id').value = u.rol_id;
+  document.getElementById('usr-pass').value = '';
+  document.getElementById('modal-usuario').classList.remove('hidden');
 }
 
-async function guardarUsuarioAdmin() {
-  const id = parseInt(document.getElementById('usr-id-hidden').value || '0');
-  const rut = document.getElementById('usr-rut').value.trim();
-  const nombre = document.getElementById('usr-nombre').value.trim();
-  const email = document.getElementById('usr-email').value.trim();
-  const rol = document.getElementById('usr-rol').value;
-  const pass = document.getElementById('usr-pass').value.trim();
+function cerrarModalUsuario() { document.getElementById('modal-usuario')?.classList.add('hidden'); }
 
-  if (!rut || !nombre || !email) {
-    alert('Por favor complete RUT, Nombre Completo y Correo Institucional.');
+async function guardarUsuarioAdmin() {
+  const payload = {
+    id: parseInt(document.getElementById('usr-id-hidden').value, 10) || 0,
+    rut: document.getElementById('usr-rut').value.trim(),
+    nombre: document.getElementById('usr-nombre').value.trim(),
+    email: document.getElementById('usr-email').value.trim(),
+    rol_id: parseInt(document.getElementById('usr-rol-id').value, 10),
+    password: document.getElementById('usr-pass').value
+  };
+  if (!validarRutChile(payload.rut)) {
+    mostrarToastAdmin('RUT de usuario inválido (Módulo 11).', 'warning');
     return;
   }
-
-  const payload = {
-    id: id,
-    rut: rut,
-    nombre: nombre,
-    email: email,
-    rol: rol,
-    password: pass,
-    activo: 1
-  };
-
   try {
-    const res = await fetch('../api/users/save.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    const json = await res.json();
-
-    if (json.success) {
-      mostrarToastAdmin(json.message || 'Usuario guardado exitosamente.', 'success');
-    }
+    const json = await apiFetch('../api/users/save.php', { method: 'POST', body: payload });
+    mostrarToastAdmin(json.message, 'success');
+    cerrarModalUsuario();
+    await Promise.allSettled([cargarUsuariosDesdeBD(), cargarRolesDesdeBD()]);
   } catch (err) {
-    console.warn('Guardando en almacenamiento local:', err);
+    mostrarToastAdmin(err.message, 'warning');
   }
+}
 
-  // Actualizar estado local
-  if (id > 0) {
-    const idx = ADMIN_STATE.usuarios.findIndex(x => x.id === id);
-    if (idx !== -1) {
-      ADMIN_STATE.usuarios[idx].rut = rut;
-      ADMIN_STATE.usuarios[idx].nombre = nombre;
-      ADMIN_STATE.usuarios[idx].email = email;
-      ADMIN_STATE.usuarios[idx].rol = rol;
-      if (pass) ADMIN_STATE.usuarios[idx].pass = pass;
-    }
-  } else {
-    const maxId = ADMIN_STATE.usuarios.reduce((m, u) => Math.max(m, u.id || 0), 0);
-    ADMIN_STATE.usuarios.push({
-      id: maxId + 1,
-      rut: rut,
-      nombre: nombre,
-      email: email,
-      rol: rol,
-      pass: pass || 'inacap2026',
-      activo: true
+async function toggleEstadoUsuario(id) {
+  try {
+    const json = await apiFetch('../api/users/save.php', {
+      method: 'POST',
+      body: { action: 'toggle_status', id }
     });
+    mostrarToastAdmin(json.message, 'info');
+    await cargarUsuariosDesdeBD();
+  } catch (err) {
+    mostrarToastAdmin(err.message, 'warning');
   }
-
-  sincronizarStorageUsuarios();
-  renderUsuarios();
-  cerrarModalUsuario();
 }
 
 function abrirModalCambiarPassword(id) {
-  const u = ADMIN_STATE.usuarios.find(x => x.id === id);
+  const u = ADMIN.usuarios.find(x => Number(x.id) === Number(id));
   if (!u) return;
-
-  usuarioSeleccionadoPassword = u;
-  document.getElementById('modal-pwd-user-name').textContent = u.nombre;
-  document.getElementById('modal-pwd-user-rut').textContent = `${u.rut} (${u.rol})`;
+  ADMIN.usuarioPwdId = u.id;
+  document.getElementById('modal-pwd-user-name').textContent = `${u.nombre} (${u.email})`;
   document.getElementById('admin-new-user-pass1').value = '';
   document.getElementById('admin-new-user-pass2').value = '';
   document.getElementById('modal-cambiar-password').classList.remove('hidden');
 }
 
 function cerrarModalCambiarPassword() {
-  document.getElementById('modal-cambiar-password').classList.add('hidden');
-  usuarioSeleccionadoPassword = null;
+  document.getElementById('modal-cambiar-password')?.classList.add('hidden');
+  ADMIN.usuarioPwdId = null;
 }
 
 async function guardarCambioPasswordAdmin() {
-  if (!usuarioSeleccionadoPassword) return;
-
-  const pass1 = document.getElementById('admin-new-user-pass1').value.trim();
-  const pass2 = document.getElementById('admin-new-user-pass2').value.trim();
-
-  if (pass1.length < 6) {
-    alert('La contraseña debe tener al menos 6 caracteres.');
+  const p1 = document.getElementById('admin-new-user-pass1').value;
+  const p2 = document.getElementById('admin-new-user-pass2').value;
+  if (p1.length < 6 || p1 !== p2) {
+    mostrarToastAdmin('Las contraseñas deben coincidir y tener mínimo 6 caracteres.', 'warning');
     return;
   }
-
-  if (pass1 !== pass2) {
-    alert('Las contraseñas no coinciden. Verifíquelas.');
-    return;
-  }
-
   try {
-    const res = await fetch('../api/users/change_password.php', {
+    const json = await apiFetch('../api/users/change_password.php', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        user_id: usuarioSeleccionadoPassword.id,
-        new_password: pass1
-      })
+      body: { user_id: ADMIN.usuarioPwdId, new_password: p1 }
     });
-    const json = await res.json();
-    if (json.success) {
-      mostrarToastAdmin(`🔑 Contraseña actualizada en MySQL para ${usuarioSeleccionadoPassword.nombre}`, 'success');
-    } else {
-      alert(json.error || 'Error al cambiar contraseña');
-    }
+    mostrarToastAdmin(json.message, 'success');
+    cerrarModalCambiarPassword();
   } catch (err) {
-    mostrarToastAdmin(`🔑 Contraseña actualizada para ${usuarioSeleccionadoPassword.nombre}`, 'success');
+    mostrarToastAdmin(err.message, 'warning');
   }
+}
 
-  usuarioSeleccionadoPassword.pass = pass1;
-  sincronizarStorageUsuarios();
-  renderUsuarios();
-  cerrarModalCambiarPassword();
+// =============================================================================
+// 8. AUDITORÍA INMUTABLE & TURNOS
+// =============================================================================
+async function cargarAuditoriaDesdeBD() {
+  const modulo = document.getElementById('filtro-audit-modulo')?.value || 'TODOS';
+  try {
+    const json = await apiFetch(`../api/audit/list.php?modulo=${encodeURIComponent(modulo)}`);
+    ADMIN.auditoria = json.data || [];
+    const tbody = document.getElementById('auditoria-body');
+    if (!tbody) return;
+    tbody.innerHTML = ADMIN.auditoria.map(a => `
+      <tr class="hover:bg-slate-50">
+        <td class="py-2.5 px-4 font-mono text-slate-400">#${a.id}</td>
+        <td class="py-2.5 px-4 font-mono whitespace-nowrap">${escapeHtml(a.fecha_hora)}</td>
+        <td class="py-2.5 px-4"><strong>${escapeHtml(a.nombre_usuario)}</strong><div class="text-[10px] font-mono text-slate-400">${escapeHtml(a.rol)}</div></td>
+        <td class="py-2.5 px-4 font-mono font-bold text-indigo-700 text-[11px]">${escapeHtml(a.accion)}</td>
+        <td class="py-2.5 px-4 font-mono text-[11px]">${escapeHtml(a.modulo)}</td>
+        <td class="py-2.5 px-4 text-slate-700">${escapeHtml(a.detalles)}</td>
+        <td class="py-2.5 px-4 font-mono text-[10px] text-slate-400">${escapeHtml(a.ip_origen)}</td>
+      </tr>
+    `).join('');
+  } catch (err) {}
+}
+
+function exportarAuditoriaPDF() {
+  exportarReportePDF({
+    titulo: 'Registro Inmutable de Auditoria de Operaciones',
+    generado_por: ADMIN.user?.nombre || 'Admin',
+    columnas: ['id', 'fecha_hora', 'nombre_usuario', 'rol', 'accion', 'modulo', 'detalles', 'ip_origen'],
+    data: ADMIN.auditoria
+  }, 'FarmaRed_Auditoria');
+}
+
+function exportarAuditoriaExcel() {
+  exportarReporteExcel({
+    titulo: 'Registro Inmutable de Auditoria de Operaciones',
+    generado_por: ADMIN.user?.nombre || 'Admin',
+    data: ADMIN.auditoria
+  }, 'FarmaRed_Auditoria');
+}
+
+async function cargarTurnosDesdeBD() {
+  try {
+    const json = await apiFetch('../api/schedules/list.php');
+    ADMIN.turnos = json.data || [];
+    const cont = document.getElementById('turnos-cards-container');
+    if (!cont) return;
+    cont.innerHTML = ADMIN.turnos.map(t => {
+      const startIso = String(t.fecha_inicio || '').replace(' ', 'T').replace(/[-:]/g, '');
+      const endIso = String(t.fecha_fin || '').replace(' ', 'T').replace(/[-:]/g, '');
+      const gcal = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(t.titulo)}&dates=${startIso}/${endIso}`;
+      return `
+        <div class="bg-white text-slate-900 p-4 rounded-2xl space-y-2">
+          <div class="flex justify-between items-center text-[10px]">
+            <span class="font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">${escapeHtml(t.trabajador_nombre)}</span>
+            <span class="font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800">${escapeHtml(t.estado_asistencia)}</span>
+          </div>
+          <h4 class="font-extrabold text-sm">${escapeHtml(t.titulo)}</h4>
+          <p class="text-xs font-mono text-slate-600">${escapeHtml(t.fecha_inicio)}</p>
+          <div class="flex gap-2 pt-2 border-t text-xs">
+            <a href="${gcal}" target="_blank" class="flex-1 py-1.5 text-center border rounded-lg font-bold">Google Cal</a>
+            <a href="../api/schedules/ical.php?turno_id=${t.id}" target="_blank" class="flex-1 py-1.5 text-center bg-slate-900 text-white rounded-lg font-bold">Apple .ics</a>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (err) {}
+}
+
+async function marcarAsistenciaAdmin(action) {
+  try {
+    const json = await apiFetch('../api/schedules/save.php', { method: 'POST', body: { action } });
+    mostrarToastAdmin(json.message, 'success');
+    await cargarTurnosDesdeBD();
+  } catch (err) {
+    mostrarToastAdmin(err.message, 'warning');
+  }
+}
+
+// =============================================================================
+// RECUPERACIÓN Y TOASTS
+// =============================================================================
+function mostrarVistaLogin() {
+  document.getElementById('view-login')?.classList.remove('hidden');
+  document.getElementById('view-recuperar')?.classList.add('hidden');
+}
+
+function mostrarVistaRecuperar() {
+  document.getElementById('view-login')?.classList.add('hidden');
+  document.getElementById('view-recuperar')?.classList.remove('hidden');
+}
+
+async function solicitarEnlaceRecuperacion() {
+  const email = document.getElementById('rec-email').value.trim();
+  try {
+    const json = await apiFetch('../api/auth/recover.php', { method: 'POST', body: { action: 'request_link', email } });
+    document.getElementById('rec-reset-step')?.classList.remove('hidden');
+    mostrarToastAdmin(json.message, 'success');
+  } catch (err) {
+    mostrarToastAdmin(err.message, 'warning');
+  }
+}
+
+async function restablecerPasswordConEnlace() {
+  const email = document.getElementById('rec-email').value.trim();
+  const token = document.getElementById('restablecer-token').value.trim();
+  const nueva_password = document.getElementById('restablecer-pass1').value;
+  try {
+    const json = await apiFetch('../api/auth/recover.php', { method: 'POST', body: { action: 'reset_with_token', email, token, nueva_password } });
+    mostrarToastAdmin(json.message, 'success');
+    mostrarVistaLogin();
+  } catch (err) {
+    mostrarToastAdmin(err.message, 'warning');
+  }
+}
+
+function mostrarToastAdmin(msg, tipo = 'info') {
+  const c = document.getElementById('admin-toast-container');
+  if (!c) return;
+  const t = document.createElement('div');
+  t.className = `pointer-events-auto p-3.5 rounded-2xl shadow-xl border text-xs font-bold ${
+    tipo === 'success' ? 'bg-emerald-950 text-emerald-100 border-emerald-700' :
+    tipo === 'warning' ? 'bg-amber-950 text-amber-100 border-amber-700' : 'bg-slate-900 text-white border-slate-700'
+  }`;
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 4000);
 }

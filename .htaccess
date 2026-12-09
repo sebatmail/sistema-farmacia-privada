@@ -1,8 +1,8 @@
-# CONFIGURACIÓN APACHE PARA CPANEL
+# CONFIGURACIÓN APACHE PARA CPANEL / XAMPP
 Options -Indexes
 ServerSignature Off
 
-<FilesMatch "^(database\.sql|\.env|\.git|composer\.json)$">
+<FilesMatch "^(database\.sql|\.env|\.git|composer\.json|composer\.lock)$">
     Order allow,deny
     Deny from all
 </FilesMatch>
@@ -10,7 +10,7 @@ ServerSignature Off
 <IfModule mod_headers.c>
     Header set X-Content-Type-Options "nosniff"
     Header set X-Frame-Options "SAMEORIGIN"
-    Header set X-XSS-Protection "1; mode=block"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
     <FilesMatch "\.(html|js|json)$">
         Header set Cache-Control "no-cache, no-store, must-revalidate"
         Header set Pragma "no-cache"
@@ -24,10 +24,8 @@ ServerSignature Off
 
 AddDefaultCharset UTF-8
 
-# REGLAS DE REESCRITURA PARA /admin Y SUBRUTAS
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteBase /
-    # Si ingresan a /admin sin barra final, redirigir a /admin/
     RewriteRule ^admin$ admin/ [L,R=301]
 </IfModule>

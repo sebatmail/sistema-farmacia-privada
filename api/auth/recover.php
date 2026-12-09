@@ -1,119 +1,77 @@
 <?php
 /**
- * API ENDPOINT: RECUPERACIÓN SEGURA DE CUENTA VÍA ENLACE DE CORREO
- * FarmaRed Chile - Unidad 3
+ * API ENDPOINT: RECUPERACIÓN SEGURA DE CONTRASEÑA CON TOKEN HASHEADO (SHA-256)
  */
-
-require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../config/security.php';
 
 $data = getJsonInput();
-$action = trim($data['action'] ?? 'request_link'); 
-$email = trim($data['email'] ?? '');
+$action = trim($data['action'] ?? 'request_link');
+$email = strtolower(trim($data['email'] ?? ''));
 
-if (empty($email)) {
-    jsonResponse(['success' => false, 'message' => 'El correo electrónico es obligatorio.'], 400);
+if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    jsonResponse(['success' => false, 'message' => 'Ingrese un correo electrónico válido.'], 400);
 }
 
 try {
     $db = getDB();
-
-    // 1. Buscar usuario por email
-    $stmtUser = $db->prepare("SELECT id, nombre, email, rol FROM usuarios WHERE email = ? AND activo = 1");
+    $stmtUser = $db->prepare("SELECT id, nombre, email, rol FROM usuarios WHERE LOWER(email) = ? AND activo = 1 LIMIT 1");
     $stmtUser->execute([$email]);
     $user = $stmtUser->fetch();
 
-    if (!$user) {
-        jsonResponse([
-            'success' => false, 
-            'message' => 'No se encontró ninguna cuenta activa con ese correo institucional.'
-        ], 404);
-    }
-
     if ($action === 'request_link' || $action === 'request') {
-        // Generar token seguro hexadecimal de 32 caracteres
-        $tokenHex = bin2hex(random_bytes(16));
-        $expiraAt = date('Y-m-d H:i:s', strtotime('+60 minutes'));
+        if ($user) {
+            $plainToken = bin2hex(random_bytes(16));
+            $tokenHash = hash('sha256', $plainToken);
+            $expiraAt = date('Y-m-d H:i:s', strtotime('+30 minutes'));
 
-        // Invalidar tokens previos
-        $stmtInvalidate = $db->prepare("UPDATE recuperaciones_password SET usado = 1 WHERE usuario_id = ?");
-        $stmtInvalidate->execute([$user['id']]);
+            $db->prepare("UPDATE recuperaciones_password SET usado = 1 WHERE usuario_id = ?")->execute([$user['id']]);
+            $db->prepare("INSERT INTO recuperaciones_password (usuario_id, email, token_codigo, expira_at) VALUES (?, ?, ?, ?)")
+               ->execute([$user['id'], $user['email'], $tokenHash, $expiraAt]);
 
-        // Guardar nuevo token de recuperación
-        $stmtInsert = $db->prepare("INSERT INTO recuperaciones_password (usuario_id, email, token_codigo, expira_at) VALUES (?, ?, ?, ?)");
-        $stmtInsert->execute([$user['id'], $email, $tokenHex, $expiraAt]);
+            logAuditServer($db, 'SOLICITUD_RECUPERACION', 'AUTENTICACION', "Token de recuperación generado para {$user['email']}", $user);
 
-        // Registrar en auditoría
-        try {
-            $stmtAudit = $db->prepare("INSERT INTO auditoria_usuarios (usuario_id, nombre_usuario, rol, accion, modulo, detalles, ip_origen) VALUES (?, ?, ?, ?, ?, ?, ?)");
-            $stmtAudit->execute([
-                $user['id'], 
-                $user['nombre'], 
-                $user['rol'], 
-                'SOLICITUD_ENLACE_RECUPERACION', 
-                'AUTENTICACION', 
-                "Solicitud de enlace de recuperación enviado al correo {$email}", 
-                $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'
-            ]);
-        } catch (Exception $eAudit) {}
-
-        // Enlace de restablecimiento generado
-        $resetUrl = "index.html?action=reset&token={$tokenHex}&email=" . urlencode($email);
-
-        jsonResponse([
-            'success' => true,
-            'message' => "Enlace de recuperación generado exitosamente para {$user['nombre']}.",
-            'email' => $email,
-            'nombre' => $user['nombre'],
-            'token' => $tokenHex,
-            'reset_link' => $resetUrl,
-            'expira_en_minutos' => 60
-        ]);
-
-    } else if ($action === 'reset_with_token' || $action === 'reset') {
-        $token = trim($data['token'] ?? ($data['codigo'] ?? ''));
-        $nuevaPassword = trim($data['nueva_password'] ?? '');
-
-        if (empty($token) || strlen($nuevaPassword) < 6) {
-            jsonResponse(['success' => false, 'message' => 'El enlace/token y una nueva contraseña de al menos 6 caracteres son obligatorios.'], 400);
+            // Envío de correo si el servidor cPanel tiene mail() habilitado
+            $subject = 'FarmaRed Chile - Restablecimiento de Contraseña';
+            $body = "Hola {$user['nombre']},\n\nTu código de recuperación (válido por 30 minutos) es: {$plainToken}\n";
+            @mail($user['email'], $subject, $body, 'From: no-reply@farmared.cl');
         }
 
-        // Verificar token en base de datos
-        $stmtCheck = $db->prepare("SELECT id FROM recuperaciones_password WHERE usuario_id = ? AND token_codigo = ? AND usado = 0 AND expira_at > NOW() ORDER BY id DESC LIMIT 1");
-        $stmtCheck->execute([$user['id'], $token]);
+        // Respuesta genérica para prevenir enumeración de usuarios (OWASP)
+        jsonResponse([
+            'success' => true,
+            'message' => 'Si el correo se encuentra registrado y activo, recibirá las instrucciones de restablecimiento en su casilla.'
+        ]);
+    } elseif ($action === 'reset_with_token' || $action === 'reset') {
+        $token = trim($data['token'] ?? ($data['codigo'] ?? ''));
+        $nuevaPassword = $data['nueva_password'] ?? '';
+
+        if (!$user || empty($token) || strlen($nuevaPassword) < 8) {
+            jsonResponse(['success' => false, 'message' => 'Token inválido o la nueva contraseña debe tener al menos 8 caracteres.'], 400);
+        }
+
+        $tokenHash = hash('sha256', $token);
+        $stmtCheck = $db->prepare("
+            SELECT id FROM recuperaciones_password
+            WHERE usuario_id = ? AND token_codigo = ? AND usado = 0 AND expira_at > NOW()
+            ORDER BY id DESC LIMIT 1
+        ");
+        $stmtCheck->execute([$user['id'], $tokenHash]);
         $rec = $stmtCheck->fetch();
 
         if (!$rec) {
-            jsonResponse(['success' => false, 'message' => 'El enlace de recuperación es inválido, ya fue utilizado o ha expirado.'], 400);
+            jsonResponse(['success' => false, 'message' => 'El token es inválido, ya fue utilizado o ha expirado.'], 400);
         }
 
-        // Hashear nueva contraseña con bcrypt
-        $hashPass = password_hash($nuevaPassword, PASSWORD_BCRYPT);
-        $stmtUpdatePass = $db->prepare("UPDATE usuarios SET password = ? WHERE id = ?");
-        $stmtUpdatePass->execute([$hashPass, $user['id']]);
+        $hashPass = password_hash($nuevaPassword, PASSWORD_BCRYPT, ['cost' => 12]);
+        $db->prepare("UPDATE usuarios SET password = ? WHERE id = ?")->execute([$hashPass, $user['id']]);
+        $db->prepare("UPDATE recuperaciones_password SET usado = 1 WHERE id = ?")->execute([$rec['id']]);
 
-        // Marcar token como usado
-        $stmtMark = $db->prepare("UPDATE recuperaciones_password SET usado = 1 WHERE id = ?");
-        $stmtMark->execute([$rec['id']]);
+        logAuditServer($db, 'PASSWORD_RESTABLECIDA', 'AUTENTICACION', "Contraseña restablecida mediante token verificado para {$user['email']}", $user);
 
-        // Registrar en auditoría
-        try {
-            $stmtAudit = $db->prepare("INSERT INTO auditoria_usuarios (usuario_id, nombre_usuario, rol, accion, modulo, detalles, ip_origen) VALUES (?, ?, ?, ?, ?, ?, ?)");
-            $stmtAudit->execute([
-                $user['id'], 
-                $user['nombre'], 
-                $user['rol'], 
-                'PASSWORD_RESTABLECIDA_EXITO', 
-                'AUTENTICACION', 
-                "Contraseña restablecida exitosamente mediante enlace de correo institucional", 
-                $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'
-            ]);
-        } catch (Exception $eAudit) {}
-
-        jsonResponse([
-            'success' => true,
-            'message' => 'Contraseña restablecida exitosamente. Ahora puedes iniciar sesión con tu nueva contraseña.'
-        ]);
+        jsonResponse(['success' => true, 'message' => 'Contraseña restablecida exitosamente.']);
     }
+
+    jsonResponse(['success' => false, 'message' => 'Acción no reconocida.'], 400);
 } catch (Exception $e) {
     jsonResponse(['success' => false, 'error' => $e->getMessage()], 500);
 }

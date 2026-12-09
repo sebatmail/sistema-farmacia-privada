@@ -63,6 +63,8 @@ function getDB(): PDO {
         try {
             $dsn = "mysql:host={$cand['host']};port={$cand['port']};dbname={$cand['name']};charset=utf8mb4";
             $pdo = new PDO($dsn, $cand['user'], $cand['pass'], $options);
+            require_once __DIR__ . '/migrate.php';
+            ensureSchemaMigrated($pdo);
             return $pdo;
         } catch (PDOException $e) {
             $lastError = $e->getMessage();

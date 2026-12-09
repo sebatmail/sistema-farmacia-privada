@@ -6,1244 +6,803 @@
   <meta http-equiv="Expires" content="0">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FarmaRed Chile | Sistema de Dispensación & Gestión de Farmacia</title>
-  <!-- Tailwind CSS CDN -->
+  <title>FarmaRed Chile | Sistema Integral de Farmacia Privada</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Estilos Personalizados y Tipografía Profesional -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <link rel="stylesheet" href="assets/css/custom.css">
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col selection:bg-emerald-100 selection:text-emerald-900">
 
   <!-- ============================================================== -->
-  <!-- OVERLAY DE INICIO DE SESIÓN SAAS CON CONTROL RBAC (ESTILO PETCARE/FARMARED) -->
+  <!-- OVERLAY DE AUTENTICACIÓN SEGURA (SESIÓN PHP + BCRYPT EN SERVIDOR) -->
   <!-- ============================================================== -->
   <div id="saas-login-overlay" class="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 min-h-screen" style="background: radial-gradient(ellipse at 50% 20%, #0d282e 0%, #08171b 45%, #03080a 100%);">
-    
-    <!-- Tarjeta Flotante Central -->
-    <div class="bg-white rounded-3xl max-w-md w-full p-7 sm:p-9 shadow-2xl border border-slate-200/80 text-slate-800 relative animate-in fade-in zoom-in duration-300">
-      
-      <!-- Logo y Título -->
+    <div class="bg-white rounded-3xl max-w-md w-full p-7 sm:p-9 shadow-2xl border border-slate-200/80 text-slate-800 relative">
       <div class="text-center mb-5">
-        <div class="w-14 h-14 mx-auto rounded-2xl bg-[#e6f4f1] text-[#0d9488] flex items-center justify-center text-3xl mb-3 shadow-inner border border-[#b2dfdb]">
-          🩺
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-3xl mb-3 shadow-inner border border-emerald-200">
+          ✚
         </div>
-        <h1 class="text-2xl font-black text-slate-900 tracking-tight">FarmaRed Clinic</h1>
-        <p class="text-xs text-slate-500 font-medium mt-1">Sistema de Gestión Farmacéutica, Recetas & Control FEFO</p>
+        <h1 class="text-2xl font-black text-slate-900 tracking-tight">FarmaRed Chile</h1>
+        <p class="text-xs text-slate-500 font-medium mt-1">Plataforma Web Integral de Farmacia Privada</p>
       </div>
 
-      <!-- Banner de Estado / Notificación (Estilo Flash PetCare) -->
-      <div id="login-flash-message" class="mb-5 p-2.5 px-4 bg-[#e0f2fe] text-[#0369a1] border border-[#bae6fd] rounded-xl text-xs font-semibold text-center flex items-center justify-center gap-2">
-        <span class="w-2 h-2 rounded-full bg-[#0284c7] animate-ping"></span>
-        <span id="login-flash-text">Ha cerrado sesión de forma segura.</span>
+      <div id="login-flash-message" class="mb-5 p-2.5 px-4 bg-sky-50 text-sky-800 border border-sky-200 rounded-xl text-xs font-semibold text-center flex items-center justify-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+        <span id="login-flash-text">Inicie sesión con su cuenta institucional verificada.</span>
       </div>
 
-      <!-- Formulario de Autenticación -->
       <form onsubmit="event.preventDefault(); ejecutarLoginSaaS();" class="space-y-4 text-xs">
         <div>
-          <label class="block font-bold text-slate-700 mb-1.5">Nombre de Usuario o Correo:</label>
-          <div class="relative">
-            <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-slate-400 text-sm">
-              👤
-            </span>
-            <input id="login-username" type="text" placeholder="admin, profe, vicente, sebastian o bodega" value="vicente" class="w-full pl-10 pr-3.5 py-2.5 bg-slate-50/70 border border-slate-300 rounded-xl font-medium text-slate-800 placeholder-slate-400 outline-none focus:ring-2 focus:ring-[#0d9488] focus:border-[#0d9488] focus:bg-white transition-all">
-          </div>
+          <label class="block font-bold text-slate-700 mb-1.5">Correo Institucional o Usuario:</label>
+          <input id="login-username" type="text" required placeholder="vendedor@farmacia.cl" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl font-medium text-slate-800 outline-none focus:ring-2 focus:ring-emerald-600 focus:bg-white">
         </div>
 
         <div>
           <div class="flex justify-between items-center mb-1.5">
             <label class="font-bold text-slate-700">Contraseña:</label>
-            <span class="text-[10px] text-slate-400">Clave: <strong class="text-emerald-700 font-mono">inacap2026</strong></span>
+            <button type="button" onclick="abrirModalRecuperarCuentaPOS()" class="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer">¿Olvidó su clave?</button>
           </div>
-          <div class="relative">
-            <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-slate-400 text-sm">
-              🔒
-            </span>
-            <input id="login-password" type="password" placeholder="••••••••" value="inacap2026" class="w-full pl-10 pr-3.5 py-2.5 bg-slate-50/70 border border-slate-300 rounded-xl font-mono font-bold text-slate-800 placeholder-slate-400 outline-none focus:ring-2 focus:ring-[#0d9488] focus:border-[#0d9488] focus:bg-white transition-all">
-          </div>
+          <input id="login-password" type="password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl font-mono font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-600 focus:bg-white">
         </div>
 
-        <!-- Botón Principal de Acceso -->
-        <button type="submit" id="btn-login-submit" class="w-full py-3 bg-[#0d9488] hover:bg-[#0f766e] active:scale-[0.98] text-white font-black rounded-xl text-xs tracking-wide shadow-md shadow-[#0d9488]/20 transition-all cursor-pointer flex items-center justify-center gap-2">
-          <span>Iniciar Sesión en FarmaRed</span>
+        <button type="submit" id="btn-login-submit" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs tracking-wide shadow-md transition-all cursor-pointer">
+          Iniciar Sesión Verificada (PHP / bcrypt)
         </button>
       </form>
 
-      <!-- Caja de Credenciales de Evaluación Docente & RBAC (Exacta al Diseño de Referencia) -->
+      <!-- Auto-relleno rápido para demostración (autentica de verdad contra api/auth/login.php) -->
       <div class="mt-5 p-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-[11px] text-slate-600 space-y-2.5">
         <div class="flex items-center justify-between font-bold text-slate-800 pb-1.5 border-b border-slate-200">
-          <span class="flex items-center gap-1.5">🔑 Credenciales de Evaluación Docente:</span>
-          <span class="text-[9.5px] font-mono text-emerald-800 bg-emerald-100/80 px-1.5 py-0.2 rounded font-bold">Clave: inacap2026</span>
+          <span>🔑 Auto-relleno de Cuentas Demo:</span>
+          <span class="text-[10px] font-mono text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded font-bold">Autenticación real</span>
         </div>
-
-        <div class="grid grid-cols-2 gap-2 text-[10.5px]">
-          <div class="p-1.5 rounded-lg bg-white border border-slate-200/80">
-            <div class="font-bold text-slate-800">Superuser: <span class="font-mono text-purple-700">admin</span></div>
-            <div class="text-[9.5px] text-slate-500">Clave: <span class="font-mono font-bold text-slate-700">admin123</span> / inacap2026</div>
-          </div>
-          <div class="p-1.5 rounded-lg bg-white border border-slate-200/80">
-            <div class="font-bold text-slate-800">Profesor: <span class="font-mono text-sky-700">profe</span></div>
-            <div class="text-[9.5px] text-slate-500">Clave: <span class="font-mono font-bold text-slate-700">123456</span> / inacap2026</div>
-          </div>
-          <div class="p-1.5 rounded-lg bg-white border border-slate-200/80">
-            <div class="font-bold text-slate-800">Químico (DT): <span class="font-mono text-emerald-700">sebastian</span></div>
-            <div class="text-[9.5px] text-slate-500">Libro ISP / Psicotrópicos</div>
-          </div>
-          <div class="p-1.5 rounded-lg bg-white border border-slate-200/80">
-            <div class="font-bold text-slate-800">Vendedor: <span class="font-mono text-blue-700">vicente</span></div>
-            <div class="text-[9.5px] text-slate-500">Caja POS / Boletas DTE</div>
-          </div>
-        </div>
-
-        <!-- Botones de 1-Clic para Evaluación Rápida en la Disertación -->
-        <div class="pt-2 border-t border-slate-200/80">
-          <span class="text-[10px] font-bold text-slate-500 block mb-1.5">⚡ Acceso Rápido por Perfil (1 solo clic):</span>
-          <div class="flex flex-wrap gap-1.5">
-            <button type="button" onclick="autoLoginRol('profe')" class="px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-300 rounded-lg text-[10.5px] font-extrabold cursor-pointer transition-all">🎓 Profe</button>
-            <button type="button" onclick="autoLoginRol('admin')" class="px-2.5 py-1 bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-300 rounded-lg text-[10.5px] font-extrabold cursor-pointer transition-all">🛡️ Admin</button>
-            <button type="button" onclick="autoLoginRol('sebastian')" class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-lg text-[10.5px] font-extrabold cursor-pointer transition-all">🩺 Sebastián QF</button>
-            <button type="button" onclick="autoLoginRol('vicente')" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-300 rounded-lg text-[10.5px] font-extrabold cursor-pointer transition-all">🛒 Vicente POS</button>
-            <button type="button" onclick="autoLoginRol('bodega')" class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 rounded-lg text-[10.5px] font-extrabold cursor-pointer transition-all">📦 Bodega</button>
-          </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="autoFillDemoLogin('admin@farmacia.cl')" class="px-2.5 py-1 bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-300 rounded-lg text-[10.5px] font-extrabold cursor-pointer">🛡️ Administrador</button>
+          <button type="button" onclick="autoFillDemoLogin('qf@farmacia.cl')" class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-lg text-[10.5px] font-extrabold cursor-pointer">🩺 Químico Farmacéutico</button>
+          <button type="button" onclick="autoFillDemoLogin('tecnico@farmacia.cl')" class="px-2.5 py-1 bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-300 rounded-lg text-[10.5px] font-extrabold cursor-pointer">💊 Técnico en Farmacia</button>
+          <button type="button" onclick="autoFillDemoLogin('vendedor@farmacia.cl')" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-300 rounded-lg text-[10.5px] font-extrabold cursor-pointer">🛒 Vendedor POS</button>
+          <button type="button" onclick="autoFillDemoLogin('bodega@farmacia.cl')" class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 rounded-lg text-[10.5px] font-extrabold cursor-pointer">📦 Bodega</button>
         </div>
       </div>
-
-      <!-- Enlace Modo Invitado al Dashboard -->
-      <div class="mt-4 text-center">
-        <button type="button" onclick="autoLoginRol('vicente')" class="text-xs text-slate-500 hover:text-[#0d9488] font-semibold underline cursor-pointer">
-          → Ingresar como Invitado al Dashboard
-        </button>
-      </div>
-
     </div>
-
   </div>
 
-
   <!-- ============================================================== -->
-  <!-- BARRA SUPERIOR DE CABECERA INSTITUCIONAL & TURNO DE TRABAJO -->
+  <!-- CABECERA INSTITUCIONAL -->
   <!-- ============================================================== -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs">
-    <!-- Fila Superior: Marca, Sucursal y Operador -->
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap justify-between items-center gap-3">
-      
-      <!-- Logotipo & Datos de Sucursal -->
-      <div class="flex items-center space-x-3.5">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white shadow-sm font-bold text-xl ring-2 ring-emerald-100">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-          </svg>
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white shadow-sm font-bold text-xl">
+          ✚
         </div>
         <div>
           <div class="flex items-center gap-2">
             <span class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">FarmaRed</span>
-            <span class="text-xs font-semibold text-slate-400">|</span>
-            <span class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">Sucursal Santiago Centro</span>
+            <span class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">Farmacia Privada</span>
           </div>
-          <p class="text-xs text-slate-500">Punto de Atención y Dispensación Farmacéutica • Caja N° 02</p>
+          <p class="text-xs text-slate-500">Sucursal Santiago Centro • POS, Recetas, FEFO, Controlados ISP & DTE</p>
         </div>
       </div>
 
-      <!-- Estado Operativo, Reloj & Selector de Perfil -->
-      <div class="flex flex-wrap items-center gap-3 text-xs">
-        
-        <!-- Indicador de Sistema en Línea -->
-        <div id="backend-status" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full font-medium bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-2xs">
+      <div class="flex flex-wrap items-center gap-2.5 text-xs">
+        <div id="backend-status" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
           <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span id="backend-status-text" class="font-semibold">Servidor Central Conectado</span>
+          <span id="backend-status-text" class="font-semibold">Verificando servidor...</span>
         </div>
 
-        <!-- Reloj / Turno Activo -->
-        <div class="hidden md:flex items-center gap-1.5 px-3 py-1.5 bg-slate-100/80 rounded-lg text-slate-600 font-medium border border-slate-200">
-          <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          <span id="live-clock">Turno Mañana (08:30 - 16:30)</span>
+        <div class="hidden md:flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 rounded-lg text-slate-600 font-medium border border-slate-200">
+          <span id="live-clock">--:--:--</span>
         </div>
 
-        <!-- Perfil de Usuario Autenticado y Controles RBAC -->
-        <div class="flex items-center gap-2 px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl shadow-2xs">
-          <div class="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-[11px]">
-            👤
-          </div>
+        <div class="flex items-center gap-2 px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl">
           <div class="text-left">
-            <span id="current-user-name" class="font-extrabold text-slate-900 block leading-tight">Vicente Flores</span>
-            <span id="current-user-role-badge" class="px-1.5 py-0.2 rounded text-[9px] font-black uppercase tracking-wider bg-blue-100 text-blue-800 border border-blue-200 inline-block">VENDEDOR POS</span>
+            <span id="current-user-name" class="font-extrabold text-slate-900 block leading-tight">Sin sesión</span>
+            <span id="current-user-role-badge" class="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-slate-200 text-slate-700 inline-block">INVITADO</span>
           </div>
-
-          <!-- Selector Rápido de Rol para Disertación y Pruebas -->
-          <select id="role-quick-switch" onchange="cambiarRolRapido(this.value)" title="Cambiar rol para pruebas de evaluación" class="ml-1 bg-white border border-slate-300 rounded-lg text-[10px] font-bold text-slate-700 hover:text-slate-900 outline-none cursor-pointer py-1 px-1.5">
-            <option value="vicente">🛒 Vicente (POS)</option>
-            <option value="sebastian">🩺 Sebastián (QF DT)</option>
-            <option value="bodega">📦 Bodega (FEFO)</option>
-            <option value="admin">🛡️ Admin General</option>
-            <option value="profe">🎓 Docente Evaluador</option>
-          </select>
         </div>
 
-        <!-- Botón Suite Admin (visible según rol) -->
-        <a href="admin/" id="btn-admin-suite-link" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-black text-white rounded-xl font-bold text-xs shadow-xs transition-all">
+        <a href="admin/" id="btn-admin-suite-link" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-black text-white rounded-xl font-bold text-xs shadow-xs">
           🛡️ <span>Admin Suite</span>
         </a>
 
-        <!-- Botón Turnos & Horarios -->
-        <button onclick="switchTab('turnos_pos')" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs shadow-sm cursor-pointer transition-all">
-          📅 <span>Horarios</span>
-        </button>
-
-        <!-- Botón Cerrar Sesión -->
-        <button onclick="cerrarSesionSaaS()" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl font-bold text-xs shadow-2xs cursor-pointer transition-all">
-          🚪 <span>Cerrar Sesión</span>
+        <button onclick="cerrarSesionSaaS()" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl font-bold text-xs cursor-pointer">
+          🚪 <span>Salir</span>
         </button>
       </div>
     </div>
 
-    <!-- PESTAÑAS DE TRABAJO (NAVEGACIÓN ERGONÓMICA) -->
+    <!-- PESTAÑAS DE MÓDULOS OPERATIVOS (RBAC DESDE SERVIDOR) -->
     <div class="bg-slate-100/90 border-t border-slate-200">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex space-x-1 sm:space-x-2 overflow-x-auto text-xs sm:text-sm">
-        
-        <button onclick="switchTab('pos')" id="tab-btn-pos" class="tab-btn active py-3 px-4 rounded-t-lg font-bold flex items-center gap-2 whitespace-nowrap">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-          </svg>
-          Punto de Venta & Dispensación <span id="rbac-lock-pos" class="hidden text-xs">🔒</span> <span class="bg-emerald-100 text-emerald-800 text-[10px] px-1.5 py-0.2 rounded-full font-mono">F2</span>
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex space-x-1 overflow-x-auto text-xs sm:text-sm py-1">
+        <button onclick="switchTab('pos')" id="tab-btn-pos" class="tab-btn active py-2.5 px-3.5 flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+          🛒 Punto de Venta & DTE <span id="rbac-lock-pos" class="hidden">🔒</span>
         </button>
-
-        <button onclick="switchTab('inventario')" id="tab-btn-inventario" class="tab-btn py-3 px-4 rounded-t-lg font-medium text-slate-600 hover:text-slate-900 flex items-center gap-2 whitespace-nowrap">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-          </svg>
-          Inventario Dual & FEFO <span id="rbac-lock-inventario" class="hidden text-xs">🔒</span> <span class="bg-amber-100 text-amber-800 text-[10px] px-1.5 py-0.2 rounded-full font-bold">18 en Alerta</span>
+        <button onclick="switchTab('recetas')" id="tab-btn-recetas" class="tab-btn py-2.5 px-3.5 text-slate-600 flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+          📋 Recetas Médicas <span id="badge-recetas-saldo" class="bg-sky-100 text-sky-800 text-[10px] px-1.5 rounded-full font-bold">0</span> <span id="rbac-lock-recetas" class="hidden">🔒</span>
         </button>
-
-        <button onclick="switchTab('controlados')" id="tab-btn-controlados" class="tab-btn py-3 px-4 rounded-t-lg font-medium text-slate-600 hover:text-slate-900 flex items-center gap-2 whitespace-nowrap">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-          </svg>
-          Libro Oficial ISP (Psicotrópicos) <span id="rbac-lock-controlados" class="hidden text-xs">🔒</span> <span class="bg-rose-100 text-rose-800 text-[10px] px-1.5 py-0.2 rounded-full font-semibold">D.S. 404/405</span>
+        <button onclick="switchTab('inventario')" id="tab-btn-inventario" class="tab-btn py-2.5 px-3.5 text-slate-600 flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+          📦 Inventario FEFO & Alertas <span id="badge-alertas-inv" class="bg-amber-100 text-amber-800 text-[10px] px-1.5 rounded-full font-bold">0</span> <span id="rbac-lock-inventario" class="hidden">🔒</span>
         </button>
-
-        <button onclick="switchTab('dashboard')" id="tab-btn-dashboard" class="tab-btn py-3 px-4 rounded-t-lg font-medium text-slate-600 hover:text-slate-900 flex items-center gap-2 whitespace-nowrap">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-          </svg>
-          Panel de Control & Turno de Caja
+        <button onclick="switchTab('controlados')" id="tab-btn-controlados" class="tab-btn py-2.5 px-3.5 text-slate-600 flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+          📜 Libro Controlados ISP <span id="rbac-lock-controlados" class="hidden">🔒</span>
         </button>
-
-        <button onclick="switchTab('turnos_pos')" id="tab-btn-turnos_pos" class="tab-btn py-3 px-4 rounded-t-lg font-medium text-slate-600 hover:text-slate-900 flex items-center gap-2 whitespace-nowrap">
-          <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-          </svg>
-          📅 Horarios & Calendarios (Google / Apple)
+        <button onclick="switchTab('dashboard')" id="tab-btn-dashboard" class="tab-btn py-2.5 px-3.5 text-slate-600 flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+          📊 Dashboard & Reportes <span id="rbac-lock-dashboard" class="hidden">🔒</span>
         </button>
-
+        <button onclick="switchTab('turnos_pos')" id="tab-btn-turnos_pos" class="tab-btn py-2.5 px-3.5 text-slate-600 flex items-center gap-1.5 whitespace-nowrap cursor-pointer">
+          📅 Horarios & Turnos <span id="rbac-lock-turnos_pos" class="hidden">🔒</span>
+        </button>
       </div>
     </div>
   </header>
 
   <!-- ============================================================== -->
-  <!-- CONTENEDOR PRINCIPAL DE MÓDULOS -->
+  <!-- CONTENIDO PRINCIPAL -->
   <!-- ============================================================== -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full">
 
-    <!-- ============================================================== -->
-    <!-- VISTA 1: PUNTO DE VENTA (POS) AMIGABLE & TÁCTIL -->
-    <!-- ============================================================== -->
+    <!-- ============================================================ -->
+    <!-- VISTA 1: PUNTO DE VENTA (BOLETA/FACTURA, CONVENIOS, RECETAS) -->
+    <!-- ============================================================ -->
     <section id="view-pos" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      
-      <!-- Columna Izquierda: Búsqueda, Paciente y Catálogo de Productos (8 cols) -->
       <div class="lg:col-span-8 space-y-4">
-        <div onclick="switchTab('turnos_pos')" class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-3 px-4 rounded-2xl border border-indigo-500/40 shadow-xs flex items-center justify-between gap-3 cursor-pointer hover:border-indigo-400 transition-all mb-3">
-          <div class="flex items-center gap-2.5">
-            <span class="text-lg">📅</span>
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="font-black text-xs text-white">Horarios de Trabajadores (Google / Apple Calendar)</span>
-                <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[9px] px-1.5 py-0.2 rounded-full font-bold">ACTIVO</span>
-              </div>
-              <p class="text-[11px] text-slate-300">Vicente Flores (08:30 a 16:30) • Sebastián Torres (09:00 a 18:00) • Clic para ver calendario y sincronizar.</p>
-            </div>
-          </div>
-          <button class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold rounded-xl whitespace-nowrap shadow-xs">Ver Turnos ›</button>
-        </div>
-        
-        
-        <!-- Tarjeta Ergonómica de Paciente & Convenio de Salud -->
-        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-          <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
-            <div class="flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600">Identificación de Cliente & Convenio de Salud</h2>
-            </div>
-            <!-- Botones de relleno rápido para pruebas docentes -->
+
+        <!-- Tarjeta Cliente/Paciente, Tipo DTE y Convenios (RFP-07 / RFP-08) -->
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">1. Cliente / Receptor, Documento Tributario y Convenios</h2>
             <div class="flex items-center gap-1.5 text-[11px]">
-              <span class="text-slate-400 font-medium">Ejemplos rápidos:</span>
-              <button onclick="setEjemploPaciente('12.345.678-9', 'Juan Alberto Pérez Soto', '0.40')" class="px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded font-semibold border border-emerald-200">Banmédica 60%</button>
-              <button onclick="setEjemploPaciente('18.765.432-1', 'María Francisca Soto Cruz', '0.50')" class="px-2 py-0.5 bg-sky-50 hover:bg-sky-100 text-sky-800 rounded font-semibold border border-sky-200">Consalud 50%</button>
-              <button onclick="setEjemploPaciente('9.876.543-K', 'Cliente Particular', '1.00')" class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded font-semibold border border-slate-300">Particular</button>
+              <button type="button" onclick="seleccionarTipoDTE('BOLETA_ELECTRONICA')" id="btn-dte-boleta" class="px-3 py-1 rounded-lg font-bold bg-slate-900 text-white cursor-pointer">🧾 Boleta (39)</button>
+              <button type="button" onclick="seleccionarTipoDTE('FACTURA_ELECTRONICA')" id="btn-dte-factura" class="px-3 py-1 rounded-lg font-bold bg-slate-100 text-slate-700 border border-slate-300 cursor-pointer">🏢 Factura (33)</button>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
             <div class="sm:col-span-4">
-              <label class="block text-xs font-semibold text-slate-700 mb-1">RUT del Beneficiario</label>
-              <div class="relative">
-                <input id="pos-rut" type="text" value="12.345.678-9" placeholder="12.345.678-9" class="w-full text-xs font-mono font-bold px-3 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none bg-slate-50/50">
+              <label class="block font-semibold text-slate-700 mb-1">RUT Cliente / Receptor (Módulo 11)</label>
+              <div class="flex gap-1.5">
+                <input id="pos-rut" type="text" value="12.345.678-5" placeholder="12.345.678-5" oninput="actualizarIndicadorRutPOS()" class="w-full font-mono font-bold px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-emerald-500">
+                <button type="button" onclick="validarCoberturaPOS()" title="Validar RUT y cobertura" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl whitespace-nowrap cursor-pointer">Validar</button>
               </div>
+              <span id="pos-rut-status" class="text-[10px] font-semibold text-emerald-700 block mt-0.5">✓ RUT válido</span>
             </div>
+
             <div class="sm:col-span-4">
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre Completo del Titular</label>
-              <input id="pos-nombre" type="text" value="Juan Alberto Pérez Soto" class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-slate-50 text-slate-800 font-medium outline-none">
+              <label class="block font-semibold text-slate-700 mb-1">Nombre / Razón Social</label>
+              <input id="pos-nombre" type="text" value="Juan Alberto Pérez Soto" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-slate-50 font-medium outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500">
             </div>
+
             <div class="sm:col-span-4">
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Previsión / Aseguradora</label>
-              <select id="pos-convenio" onchange="actualizarConvenio(this.value)" class="w-full text-xs font-bold px-3 py-2 border border-slate-300 rounded-xl bg-white text-emerald-800 focus:ring-2 focus:ring-emerald-500 outline-none">
-                <option value="0.40">Isapre Banmédica (60% Bonif.)</option>
-                <option value="0.50">Isapre Consalud (50% Bonif.)</option>
-                <option value="0.60">Fonasa Tramo B / C (40% Bonif.)</option>
-                <option value="0.70">Seguro Bice Vida (30% Bonif.)</option>
-                <option value="1.00">Particular (Sin Convenio)</option>
+              <label class="block font-semibold text-slate-700 mb-1">Previsión / Isapre / Fonasa</label>
+              <select id="pos-convenio" onchange="renderCarrito()" class="w-full font-bold px-3 py-2 border border-slate-300 rounded-xl bg-white text-emerald-800 outline-none">
+                <option value="">Particular (Sin Convenio)</option>
               </select>
             </div>
           </div>
 
-          <!-- Banner Informativo de Beneficios Activos -->
-          <div class="mt-3 p-2.5 bg-emerald-50/70 border border-emerald-200 rounded-xl flex items-center justify-between text-xs">
-            <div class="flex items-center gap-2">
-              <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-              </svg>
-              <span id="pos-convenio-badge" class="font-semibold text-emerald-900">Convenio Verificado: Isapre Banmédica • Descuento del 60% aplicado en medicamentos con cobertura</span>
+          <!-- Campos extra obligatorios para Factura Electrónica (DTE 33) -->
+          <div id="pos-factura-fields" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-indigo-50/70 border border-indigo-200 rounded-xl text-xs">
+            <div>
+              <label class="block font-bold text-indigo-900 mb-1">Giro Comercial del Receptor *</label>
+              <input id="pos-factura-giro" type="text" placeholder="Ej. Servicios Clínicos y Médicos" class="w-full px-3 py-2 bg-white border border-indigo-300 rounded-lg outline-none">
             </div>
-            <span class="bg-white text-emerald-700 font-bold px-2 py-0.5 rounded border border-emerald-300 text-[10px]">IMED Online OK</span>
+            <div>
+              <label class="block font-bold text-indigo-900 mb-1">Dirección Tributaria *</label>
+              <input id="pos-factura-direccion" type="text" placeholder="Ej. Alameda 1540, Santiago" class="w-full px-3 py-2 bg-white border border-indigo-300 rounded-lg outline-none">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
+            <div class="sm:col-span-5">
+              <label class="block font-semibold text-slate-700 mb-1">Seguro Complementario</label>
+              <select id="pos-seguro" onchange="renderCarrito()" class="w-full font-semibold px-3 py-2 border border-slate-300 rounded-xl bg-white text-sky-800 outline-none">
+                <option value="">Sin Seguro Complementario</option>
+              </select>
+            </div>
+
+            <div class="sm:col-span-3">
+              <label class="block font-semibold text-slate-700 mb-1">Desc. Comercial (%)</label>
+              <input id="pos-desc-comercial" type="number" min="0" max="50" step="1" value="0" oninput="renderCarrito()" class="w-full font-mono font-bold px-3 py-2 border border-slate-300 rounded-xl outline-none">
+            </div>
+
+            <div class="sm:col-span-4">
+              <label class="block font-semibold text-slate-700 mb-1">Receta Médica Asociada (Opcional / Controlados)</label>
+              <select id="pos-receta-select" class="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white text-slate-800 font-medium outline-none">
+                <option value="">Sin receta seleccionada</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="pos-convenio-banner" class="p-2.5 bg-emerald-50/70 border border-emerald-200 rounded-xl flex items-center justify-between text-xs">
+            <span id="pos-convenio-badge" class="font-semibold text-emerald-900">Seleccione paciente o presione "Validar" para comprobar cobertura de beneficios y recetas activas.</span>
+            <button type="button" onclick="abrirModalNuevaReceta()" class="text-[11px] font-bold text-emerald-800 hover:underline whitespace-nowrap ml-2 cursor-pointer">+ Nueva Receta</button>
           </div>
         </div>
 
-        <!-- Barra de Búsqueda de Productos & Filtros Rápidos -->
+        <!-- Buscador y Filtros de Catálogo (Medicamentos + Insumos) -->
         <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">
-          
-          <!-- Input Principal con Icono de Escáner -->
           <div class="relative">
-            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-            </div>
-            <input id="search-input" onkeyup="filtrarCatalogo(this.value)" type="text" placeholder="Escanear código de barra [EAN-13] o escribir nombre de medicamento, principio activo, laboratorio..." class="w-full text-sm pl-11 pr-24 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none bg-slate-50/30">
-            <div class="absolute inset-y-0 right-0 pr-3 flex items-center">
-              <span class="text-[11px] font-mono bg-slate-100 text-slate-500 px-2 py-1 rounded-md border border-slate-200 font-bold">F2 Buscar</span>
-            </div>
+            <input id="search-input" onkeyup="filtrarCatalogo(this.value)" type="text" placeholder="Escanear código de barra [EAN-13] o buscar medicamento, insumo, principio activo o laboratorio..." class="w-full text-sm pl-4 pr-20 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none bg-slate-50/50">
+            <span class="absolute right-3 top-2.5 text-[11px] font-mono bg-slate-100 text-slate-500 px-2 py-0.5 rounded border border-slate-200 font-bold">F2</span>
           </div>
-
-          <!-- Filtros de Categorías Rápidas -->
           <div class="flex flex-wrap gap-1.5 text-xs">
-            <button onclick="filtrarCategoria('TODOS')" class="cat-pill active px-3 py-1.5 rounded-lg font-bold bg-slate-900 text-white">Todos (8)</button>
-            <button onclick="filtrarCategoria('ANALGESICOS')" class="cat-pill px-3 py-1.5 rounded-lg font-medium bg-slate-100 hover:bg-slate-200 text-slate-700">Analgésicos</button>
-            <button onclick="filtrarCategoria('ANTIBIOTICOS')" class="cat-pill px-3 py-1.5 rounded-lg font-medium bg-slate-100 hover:bg-slate-200 text-slate-700">Antibióticos</button>
-            <button onclick="filtrarCategoria('CRONICOS')" class="cat-pill px-3 py-1.5 rounded-lg font-medium bg-slate-100 hover:bg-slate-200 text-slate-700">Cardiovascular & Crónicos</button>
-            <button onclick="filtrarCategoria('CONTROLADOS')" class="cat-pill px-3 py-1.5 rounded-lg font-medium bg-slate-100 hover:bg-slate-200 text-slate-700">Psicotrópicos (ISP)</button>
-            <button onclick="filtrarCategoria('CENABAST')" class="cat-pill px-3 py-1.5 rounded-lg font-semibold bg-emerald-50 text-emerald-800 border border-emerald-300">🏛️ Ley CENABAST</button>
+            <button type="button" onclick="filtrarTipoCatalogo('TODOS', this)" class="cat-pill active px-3 py-1.5 rounded-lg font-bold bg-slate-900 text-white cursor-pointer">Todos</button>
+            <button type="button" onclick="filtrarTipoCatalogo('MEDICAMENTO', this)" class="cat-pill px-3 py-1.5 rounded-lg font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">💊 Medicamentos</button>
+            <button type="button" onclick="filtrarTipoCatalogo('INSUMO', this)" class="cat-pill px-3 py-1.5 rounded-lg font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">🩹 Insumos</button>
+            <button type="button" onclick="filtrarTipoCatalogo('CONTROLADO', this)" class="cat-pill px-3 py-1.5 rounded-lg font-medium bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 cursor-pointer">🔴 Controlados ISP</button>
+            <button type="button" onclick="filtrarTipoCatalogo('CENABAST', this)" class="cat-pill px-3 py-1.5 rounded-lg font-semibold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 cursor-pointer">🏛️ Ley CENABAST</button>
           </div>
         </div>
 
-        <!-- Grilla de Catálogo de Productos para Venta -->
-        <div id="catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <!-- Se puebla dinámicamente mediante app.js con diseño de tarjeta limpio -->
-        </div>
-
+        <!-- Grilla de Productos -->
+        <div id="catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
       </div>
 
-      <!-- Columna Derecha: Ticket de Venta & Caja Registradora (4 cols) -->
+      <!-- Columna Derecha: Ticket de Venta -->
       <div class="lg:col-span-4">
-        <div class="pos-ticket rounded-2xl p-4 sm:p-5 flex flex-col justify-between sticky top-24">
-          
+        <div class="bg-white border border-slate-200 shadow-sm rounded-2xl p-4 sm:p-5 flex flex-col justify-between sticky top-28">
           <div>
-            <!-- Encabezado del Ticket -->
             <div class="flex justify-between items-center pb-3 border-b border-slate-200">
               <div>
                 <h3 class="text-sm font-extrabold text-slate-900">Ticket de Venta en Curso</h3>
-                <p class="text-[11px] text-slate-500">Comprobante Interno #1043 • Caja 02</p>
+                <p id="lbl-tipo-doc-actual" class="text-[11px] text-emerald-700 font-bold">Boleta Electrónica (DTE 39)</p>
               </div>
-              <button onclick="limpiarCarrito()" title="Vaciar Carrito" class="text-xs text-rose-600 hover:text-rose-800 font-semibold flex items-center gap-1 hover:bg-rose-50 px-2 py-1 rounded transition-all">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-                Vaciar
-              </button>
+              <button type="button" onclick="limpiarCarrito()" class="text-xs text-rose-600 hover:bg-rose-50 px-2 py-1 rounded font-bold cursor-pointer">Vaciar</button>
             </div>
 
-            <!-- Lista de Productos en el Ticket -->
-            <div id="cart-items-container" class="my-3 space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
-              <!-- Se puebla mediante app.js -->
-            </div>
+            <div id="cart-items-container" class="my-3 space-y-2.5 max-h-[300px] overflow-y-auto pr-1"></div>
           </div>
 
-          <!-- Resumen de Totales y Liquidación -->
-          <div class="pt-3 border-t border-slate-200 space-y-2 text-xs">
-            
+          <div class="pt-3 border-t border-slate-200 space-y-1.5 text-xs">
             <div class="flex justify-between text-slate-600">
               <span>Subtotal Precio Lista:</span>
               <span id="lbl-subtotal-bruto" class="font-mono font-medium">$0</span>
             </div>
-
-            <div class="flex justify-between text-emerald-700 bg-emerald-50 px-2 py-1 rounded-md">
-              <span class="flex items-center gap-1 font-semibold">
-                <span>🏛️ Ahorro Ley CENABAST:</span>
-              </span>
+            <div class="flex justify-between text-emerald-700 bg-emerald-50 px-2 py-1 rounded">
+              <span class="font-semibold">🏛️ Ahorro CENABAST:</span>
               <span id="lbl-ahorro-cenabast" class="font-mono font-bold">-$0</span>
             </div>
-
-            <div class="flex justify-between text-sky-700 bg-sky-50 px-2 py-1 rounded-md">
-              <span class="flex items-center gap-1 font-semibold">
-                <span>🏥 Cobertura Isapre / Previsión:</span>
-              </span>
+            <div class="flex justify-between text-amber-800 bg-amber-50 px-2 py-1 rounded">
+              <span class="font-semibold">🏷️ Desc. Comercial:</span>
+              <span id="lbl-descuento-comercial" class="font-mono font-bold">-$0</span>
+            </div>
+            <div class="flex justify-between text-sky-700 bg-sky-50 px-2 py-1 rounded">
+              <span class="font-semibold">🏥 Bonif. Convenio:</span>
               <span id="lbl-descuento-convenio" class="font-mono font-bold">-$0</span>
             </div>
-
-            <!-- TOTAL FINAL DESTACADO -->
-            <div class="pt-2 border-t-2 border-slate-900 flex justify-between items-baseline">
-              <span class="text-sm font-extrabold text-slate-900 uppercase">Total a Pagar:</span>
-              <span id="lbl-total-neto" class="text-xl sm:text-2xl font-black font-mono text-emerald-700">$0</span>
+            <div class="flex justify-between text-indigo-700 bg-indigo-50 px-2 py-1 rounded">
+              <span class="font-semibold">🛡️ Seguro Comp.:</span>
+              <span id="lbl-descuento-seguro" class="font-mono font-bold">-$0</span>
             </div>
 
-            <!-- Selector de Medio de Pago -->
-            <div class="pt-3">
-              <label class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">Forma de Pago del Cliente:</label>
-              <div class="grid grid-cols-3 gap-1.5">
-                <button type="button" onclick="setMetodoPago('TARJETA')" id="pay-btn-TARJETA" class="pay-method-btn p-2 rounded-xl border text-center font-bold text-[11px] bg-slate-900 text-white border-slate-900 shadow-xs">
-                  💳 Tarjeta
-                </button>
-                <button type="button" onclick="setMetodoPago('EFECTIVO')" id="pay-btn-EFECTIVO" class="pay-method-btn p-2 rounded-xl border text-center font-bold text-[11px] bg-white text-slate-700 border-slate-300 hover:bg-slate-50">
-                  💵 Efectivo
-                </button>
-                <button type="button" onclick="setMetodoPago('IMED')" id="pay-btn-IMED" class="pay-method-btn p-2 rounded-xl border text-center font-bold text-[11px] bg-white text-slate-700 border-slate-300 hover:bg-slate-50">
-                  🏥 I-Med
-                </button>
+            <div class="pt-2 border-t-2 border-slate-900 flex justify-between items-baseline">
+              <span class="text-sm font-extrabold text-slate-900 uppercase">Total a Pagar:</span>
+              <span id="lbl-total-neto" class="text-2xl font-black font-mono text-emerald-700">$0</span>
+            </div>
+
+            <div class="pt-2">
+              <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1.5">Medio de Pago:</label>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button type="button" onclick="setMetodoPago('TARJETA_DEBITO')" id="pay-btn-TARJETA_DEBITO" class="pay-method-btn p-2 rounded-xl border font-bold text-[11px] bg-slate-900 text-white border-slate-900 cursor-pointer">💳 Débito</button>
+                <button type="button" onclick="setMetodoPago('TARJETA_CREDITO')" id="pay-btn-TARJETA_CREDITO" class="pay-method-btn p-2 rounded-xl border font-bold text-[11px] bg-white text-slate-700 border-slate-300 cursor-pointer">💳 Crédito</button>
+                <button type="button" onclick="setMetodoPago('EFECTIVO')" id="pay-btn-EFECTIVO" class="pay-method-btn p-2 rounded-xl border font-bold text-[11px] bg-white text-slate-700 border-slate-300 cursor-pointer">💵 Efectivo</button>
+                <button type="button" onclick="setMetodoPago('TRANSFERENCIA')" id="pay-btn-TRANSFERENCIA" class="pay-method-btn p-2 rounded-xl border font-bold text-[11px] bg-white text-slate-700 border-slate-300 cursor-pointer">🏦 Transferencia</button>
               </div>
             </div>
 
-            <!-- Panel de Cálculo de Vuelto en Efectivo -->
-            <div id="cash-calculator" class="hidden p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-2">
+            <div id="cash-calculator" class="hidden p-2.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2 mt-2">
               <div class="flex justify-between items-center">
-                <span class="font-semibold text-slate-700">Monto Recibido ($):</span>
+                <span class="font-semibold text-slate-700">Efectivo Recibido:</span>
                 <input id="cash-received" type="number" oninput="calcularVuelto()" placeholder="0" class="w-24 text-right font-mono font-bold p-1 border border-slate-300 rounded bg-white">
               </div>
               <div class="flex justify-between items-center text-slate-900 font-bold">
-                <span>Vuelto a Entregar:</span>
+                <span>Vuelto:</span>
                 <span id="cash-change" class="font-mono text-emerald-700 text-sm">$0</span>
-              </div>
-              <div class="flex gap-1">
-                <button onclick="setMontoExacto()" class="flex-1 py-1 bg-slate-200 hover:bg-slate-300 rounded text-[10px] font-semibold text-slate-800">Exacto</button>
-                <button onclick="addMontoEfectivo(5000)" class="flex-1 py-1 bg-slate-200 hover:bg-slate-300 rounded text-[10px] font-semibold text-slate-800">+$5.000</button>
-                <button onclick="addMontoEfectivo(10000)" class="flex-1 py-1 bg-slate-200 hover:bg-slate-300 rounded text-[10px] font-semibold text-slate-800">+$10.000</button>
-                <button onclick="addMontoEfectivo(20000)" class="flex-1 py-1 bg-slate-200 hover:bg-slate-300 rounded text-[10px] font-semibold text-slate-800">+$20.000</button>
               </div>
             </div>
 
-            <!-- Botón Principal de Finalizar Venta -->
-            <button onclick="procesarVenta()" id="btn-finalizar-venta" class="w-full mt-3 py-3.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 text-sm">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              Emitir Boleta & Finalizar Venta <span class="text-xs bg-emerald-800/60 px-1.5 py-0.5 rounded font-mono">F12</span>
+            <button type="button" onclick="procesarVenta()" id="btn-finalizar-venta" class="w-full mt-3 py-3.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold rounded-xl shadow-md text-sm cursor-pointer">
+              Emitir DTE & Finalizar Venta (F12)
             </button>
-
           </div>
-
         </div>
       </div>
-
     </section>
 
-    <!-- ============================================================== -->
-    <!-- VISTA 2: INVENTARIO DUAL & GESTIÓN FEFO -->
-    <!-- ============================================================== -->
-    <section id="view-inventario" class="hidden space-y-5">
-      
-      <!-- Resumen Estadístico de Bodega & Vitrina -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        
-        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-3.5">
-          <div class="w-12 h-12 rounded-xl bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center font-bold">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-            </svg>
-          </div>
-          <div>
-            <span class="text-xs text-slate-500 font-medium">Catálogo Activo</span>
-            <p class="text-xl font-bold text-slate-900">245 Productos</p>
-            <span class="text-[11px] text-slate-400">8 de alta rotación</span>
-          </div>
-        </div>
-
-        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-3.5">
-          <div class="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center font-bold">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
-            </svg>
-          </div>
-          <div>
-            <span class="text-xs text-slate-500 font-medium">Stock en Mostrador (Vitrina)</span>
-            <p class="text-xl font-bold text-emerald-700">1.420 unidades</p>
-            <span class="text-[11px] text-emerald-600 font-medium">Listas para dispensación</span>
-          </div>
-        </div>
-
-        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-3.5">
-          <div class="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center font-bold">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z" />
-            </svg>
-          </div>
-          <div>
-            <span class="text-xs text-slate-500 font-medium">Reserva en Bodega Central</span>
-            <p class="text-xl font-bold text-slate-800">6.850 unidades</p>
-            <span class="text-[11px] text-slate-500">Pallets organizados</span>
-          </div>
-        </div>
-
-        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-3.5">
-          <div class="w-12 h-12 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center font-bold">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-          </div>
-          <div>
-            <span class="text-xs text-slate-500 font-medium">Alertas FEFO Activas</span>
-            <p class="text-xl font-bold text-amber-600">18 Lotes Críticos</p>
-            <span class="text-[11px] text-amber-700 font-semibold">Priorizar en vitrina</span>
-          </div>
-        </div>
-
+    <!-- ============================================================ -->
+    <!-- VISTA 2: GESTIÓN DE RECETAS MÉDICAS (RFP-09) -->
+    <!-- ============================================================ -->
+    <section id="view-recetas" class="hidden space-y-5">
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200"><span class="text-xs text-slate-500">Total Recetas</span><p id="rec-kpi-total" class="text-2xl font-black text-slate-900">0</p></div>
+        <div class="bg-white p-4 rounded-2xl border border-emerald-200"><span class="text-xs text-emerald-700 font-semibold">Con Saldo Vigente</span><p id="rec-kpi-con-saldo" class="text-2xl font-black text-emerald-700">0</p></div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200"><span class="text-xs text-slate-500">Sin Saldo (Cerradas)</span><p id="rec-kpi-sin-saldo" class="text-2xl font-black text-slate-700">0</p></div>
+        <div class="bg-white p-4 rounded-2xl border border-amber-200"><span class="text-xs text-amber-700 font-semibold">Caducadas</span><p id="rec-kpi-caducadas" class="text-2xl font-black text-amber-600">0</p></div>
+        <div class="bg-white p-4 rounded-2xl border border-rose-200"><span class="text-xs text-rose-700 font-semibold">Retenidas / Cheque</span><p id="rec-kpi-controladas" class="text-2xl font-black text-rose-700">0</p></div>
       </div>
 
-      <!-- Tabla de Control de Existencias por Lote -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 flex flex-wrap justify-between items-center gap-3 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filtro-receta-saldo" onchange="cargarRecetasDesdeBD()" class="p-2 border border-slate-300 rounded-xl font-bold bg-white">
+            <option value="TODAS">Todas las recetas</option>
+            <option value="CON_SALDO">Solo Con Saldo</option>
+            <option value="SIN_SALDO">Solo Sin Saldo</option>
+            <option value="CADUCADA">Caducadas</option>
+          </select>
+          <select id="filtro-receta-tipo" onchange="cargarRecetasDesdeBD()" class="p-2 border border-slate-300 rounded-xl font-semibold bg-white">
+            <option value="TODOS">Todos los tipos</option>
+            <option value="SIMPLE">Receta Simple</option>
+            <option value="RETENIDA">Receta Retenida</option>
+            <option value="CHEQUE">Receta Cheque</option>
+          </select>
+          <input id="filtro-receta-rut" type="text" placeholder="Buscar RUT paciente..." onkeyup="cargarRecetasDesdeBD()" class="p-2 border border-slate-300 rounded-xl font-mono">
+        </div>
+        <button type="button" onclick="abrirModalNuevaReceta()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl cursor-pointer">
+          + Registrar Receta (Física / Digital)
+        </button>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="bg-slate-50 text-slate-700 border-b border-slate-200 font-bold">
+                <th class="py-3 px-4">Folio / Formato</th>
+                <th class="py-3 px-4">Paciente (RUT)</th>
+                <th class="py-3 px-4">Médico Prescriptor (RNPI)</th>
+                <th class="py-3 px-4">Medicamento</th>
+                <th class="py-3 px-4">Tipo / Vigencia</th>
+                <th class="py-3 px-4 text-center">Saldo Dosis</th>
+                <th class="py-3 px-4 text-center">Estado / Visado Q.F.</th>
+                <th class="py-3 px-4 text-center">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="recetas-table-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- VISTA 3: INVENTARIO DUAL, LOTES FEFO Y ALERTAS REALES -->
+    <!-- ============================================================ -->
+    <section id="view-inventario" class="hidden space-y-5">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200"><span class="text-xs text-slate-500">Catálogo Activo</span><p id="inv-kpi-productos" class="text-2xl font-black text-slate-900">0</p></div>
+        <div class="bg-white p-4 rounded-2xl border border-emerald-200"><span class="text-xs text-emerald-700 font-semibold">Stock Vitrina (Vigente)</span><p id="inv-kpi-vitrina" class="text-2xl font-black text-emerald-700">0 un.</p></div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200"><span class="text-xs text-slate-500">Stock Bodega Central</span><p id="inv-kpi-bodega" class="text-2xl font-black text-slate-800">0 un.</p></div>
+        <div class="bg-white p-4 rounded-2xl border border-amber-200"><span class="text-xs text-amber-700 font-semibold">Alertas FEFO / Stock Bajo</span><p id="inv-kpi-alertas" class="text-2xl font-black text-amber-600">0</p></div>
+      </div>
+
+      <!-- Panel Alertas de Reposición (Stock bajo mínimo) -->
+      <div id="inv-alertas-reposicion-box" class="hidden bg-rose-50 border border-rose-200 rounded-2xl p-4 space-y-2">
+        <h3 class="text-xs font-black uppercase text-rose-800">⚠️ Alertas de Reposición Activas (Stock Total ≤ Stock Mínimo)</h3>
+        <div id="inv-alertas-reposicion-list" class="flex flex-wrap gap-2 text-xs"></div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
         <div class="p-4 border-b border-slate-200 flex flex-wrap justify-between items-center gap-3">
           <div>
-            <h3 class="text-sm font-bold text-slate-900">Control de Lotes & Priorización FEFO (First Expired, First Out)</h3>
-            <p class="text-xs text-slate-500">Supervisión en tiempo real de caducidades, segregación Vitrina vs. Bodega y reabastecimiento.</p>
+            <h3 class="text-sm font-bold text-slate-900">Matriz Completa de Lotes FEFO (First Expired, First Out)</h3>
+            <p class="text-xs text-slate-500">Todos los lotes ordenados por fecha de vencimiento más próxima, segregados en Vitrina y Bodega.</p>
           </div>
-          
-          <button onclick="abrirModalTransferencia()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-xs">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-            </svg>
-            Traspasar Stock a Mostrador
+          <button type="button" onclick="abrirModalTransferencia()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer">
+            ⇄ Traspasar Bodega → Vitrina
           </button>
         </div>
-
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs border-collapse">
             <thead>
               <tr class="bg-slate-50 text-slate-700 border-b border-slate-200 font-bold">
                 <th class="py-3 px-4">Código ISP</th>
-                <th class="py-3 px-4">Medicamento / Laboratorio</th>
-                <th class="py-3 px-4">Lote Asignado</th>
+                <th class="py-3 px-4">Producto / Laboratorio</th>
+                <th class="py-3 px-4">Lote</th>
                 <th class="py-3 px-4">Vencimiento</th>
                 <th class="py-3 px-4">Semáforo FEFO</th>
                 <th class="py-3 px-4 text-center">Vitrina</th>
                 <th class="py-3 px-4 text-center">Bodega</th>
-                <th class="py-3 px-4 text-center">Acción Rápida</th>
+                <th class="py-3 px-4 text-center">Reposición</th>
               </tr>
             </thead>
-            <tbody id="inventory-table-body" class="divide-y divide-slate-100">
-              <!-- Se puebla dinámicamente mediante app.js -->
-            </tbody>
+            <tbody id="inventory-table-body" class="divide-y divide-slate-100"></tbody>
           </table>
         </div>
-
       </div>
-
     </section>
 
-    <!-- ============================================================== -->
-    <!-- VISTA 3: LIBRO OFICIAL ISP (PSICOTRÓPICOS Y ESTUPEFACIENTES) -->
-    <!-- ============================================================== -->
+    <!-- ============================================================ -->
+    <!-- VISTA 4: LIBRO DIGITAL CONTROLADOS ISP (RFP-10) -->
+    <!-- ============================================================ -->
     <section id="view-controlados" class="hidden space-y-5">
-      
-      <!-- Banner Oficial del ISP & Químico Farmacéutico -->
-      <div class="bg-gradient-to-r from-slate-900 to-slate-800 text-white p-5 rounded-2xl shadow-sm border border-slate-700 flex flex-wrap justify-between items-center gap-4">
+      <div class="bg-gradient-to-r from-slate-900 to-slate-800 text-white p-5 rounded-2xl flex flex-wrap justify-between items-center gap-4">
         <div class="space-y-1">
           <div class="flex items-center gap-2">
-            <span class="bg-rose-600 text-white text-[10px] font-extrabold uppercase px-2 py-0.5 rounded tracking-wide">Decreto Supremo N° 404 & N° 405</span>
-            <span class="text-xs text-slate-300">| Instituto de Salud Pública de Chile</span>
+            <span class="bg-rose-600 text-white text-[10px] font-extrabold uppercase px-2 py-0.5 rounded">D.S. 404 Psicotrópicos & D.S. 405 Estupefacientes</span>
+            <span id="isp-chain-status" class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 text-[10px] font-bold px-2 py-0.5 rounded">✓ Cadena SHA-256 Verificada</span>
           </div>
-          <h2 class="text-lg font-extrabold tracking-tight">Libro Electrónico Oficial de Control de Psicotrópicos y Estupefacientes</h2>
-          <p class="text-xs text-slate-300">Dirección Técnica: <strong>Sebastián Torres</strong> (Químico Farmacéutico • Reg. ISP N° 12.849-QF)</p>
+          <h2 class="text-lg font-extrabold">Libro Electrónico Oficial de Control de Medicamentos Regulados</h2>
+          <p class="text-xs text-slate-300">Registro append-only inmutable con trazabilidad completa de ingresos, egresos, recetas retenidas y firma del Químico Farmacéutico.</p>
         </div>
-
-        <div class="flex items-center gap-3">
-          <div class="text-right hidden sm:block">
-            <span class="text-[11px] text-emerald-400 font-bold block">✓ Firma Digital Validada</span>
-            <span class="text-[10px] text-slate-400">Encadenamiento SHA-256 Inmutable</span>
-          </div>
-          <button onclick="exportarReporte('ISP_EXCEL')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-sm">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-            Exportar Registro ISP (.xlsx)
-          </button>
+        <div class="flex flex-wrap gap-2">
+          <select id="filtro-isp-tipo" onchange="cargarControladosDesdeBD()" class="px-3 py-2 bg-slate-800 border border-slate-600 text-white rounded-xl text-xs font-bold">
+            <option value="TODOS">Todos los Controlados</option>
+            <option value="PSICOTROPICO">Solo Psicotrópicos</option>
+            <option value="ESTUPEFACIENTE">Solo Estupefacientes</option>
+          </select>
+          <button type="button" onclick="descargarReporteReal('controlados_isp', 'pdf')" class="px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl cursor-pointer">📄 PDF</button>
+          <button type="button" onclick="descargarReporteReal('controlados_isp', 'xlsx')" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl cursor-pointer">📊 Excel (.xlsx)</button>
         </div>
       </div>
 
-      <!-- Tabla del Registro Oficial Inmutable -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs border-collapse">
             <thead>
               <tr class="bg-slate-50 text-slate-700 border-b border-slate-200 font-bold">
-                <th class="py-3 px-4">Folio Receta</th>
-                <th class="py-3 px-4">Fecha y Hora</th>
-                <th class="py-3 px-4">Fármaco Fiscalizado</th>
-                <th class="py-3 px-4">Médico Prescriptor (RNPI)</th>
-                <th class="py-3 px-4">Paciente Titular</th>
-                <th class="py-3 px-4 text-center">Despacho</th>
-                <th class="py-3 px-4 text-center">Saldo Físico</th>
-                <th class="py-3 px-4 text-center">Firma Criptográfica</th>
+                <th class="py-3 px-4">Folio / Mov.</th>
+                <th class="py-3 px-4">Fecha</th>
+                <th class="py-3 px-4">Fármaco & Clasificación</th>
+                <th class="py-3 px-4">Médico (RNPI)</th>
+                <th class="py-3 px-4">Paciente / Proveedor</th>
+                <th class="py-3 px-4 text-center">Cant.</th>
+                <th class="py-3 px-4 text-center">Saldo</th>
+                <th class="py-3 px-4">Firmado Q.F. / SHA-256</th>
               </tr>
             </thead>
-            <tbody id="controlled-table-body" class="divide-y divide-slate-100">
-              <!-- Se puebla mediante app.js -->
-            </tbody>
+            <tbody id="controlled-table-body" class="divide-y divide-slate-100"></tbody>
           </table>
         </div>
       </div>
-
     </section>
 
-    <!-- ============================================================== -->
-    <!-- VISTA 4: PANEL DE CONTROL & TURNO DE CAJA -->
-    <!-- ============================================================== -->
+    <!-- ============================================================ -->
+    <!-- VISTA 5: DASHBOARD REAL Y REPORTES PDF / EXCEL (RFP-11 / RFP-12) -->
+    <!-- ============================================================ -->
     <section id="view-dashboard" class="hidden space-y-5">
-      
-      <!-- Tarjetas de Métricas de la Jornada -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-          <span class="text-xs text-slate-500 font-semibold uppercase tracking-wider">Recaudación Neta del Turno</span>
-          <p class="text-2xl font-black text-slate-900 mt-1">$3.850.000</p>
-          <div class="mt-2 flex items-center text-xs text-emerald-600 font-bold gap-1">
-            <span>↑ 14% vs. jornada anterior</span>
-          </div>
+        <div class="bg-white p-5 rounded-2xl border border-slate-200">
+          <span class="text-xs text-slate-500 font-semibold uppercase">Ingresos Acumulados</span>
+          <p id="dash-kpi-ingresos" class="text-2xl font-black text-slate-900 mt-1">$0</p>
+          <span id="dash-kpi-hoy" class="text-xs text-emerald-600 font-bold">Hoy: $0</span>
         </div>
-
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-          <span class="text-xs text-slate-500 font-semibold uppercase tracking-wider">Boletas DTE Emitidas (SII)</span>
-          <p class="text-2xl font-black text-emerald-700 mt-1">142 ventas</p>
-          <div class="mt-2 flex items-center text-xs text-slate-500">
-            <span>100% timbrado electrónico TED</span>
-          </div>
+        <div class="bg-white p-5 rounded-2xl border border-slate-200">
+          <span class="text-xs text-slate-500 font-semibold uppercase">DTE Emitidos (SII)</span>
+          <p id="dash-kpi-dte" class="text-2xl font-black text-emerald-700 mt-1">0</p>
+          <span id="dash-kpi-dte-sub" class="text-xs text-slate-500">0 Boletas • 0 Facturas</span>
         </div>
-
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-          <span class="text-xs text-slate-500 font-semibold uppercase tracking-wider">Ahorro Social (CENABAST)</span>
-          <p class="text-2xl font-black text-sky-700 mt-1">$684.200</p>
-          <div class="mt-2 flex items-center text-xs text-sky-600 font-semibold">
-            <span>Precios máximos respetados</span>
-          </div>
+        <div class="bg-white p-5 rounded-2xl border border-slate-200">
+          <span class="text-xs text-slate-500 font-semibold uppercase">Beneficios & Convenios</span>
+          <p id="dash-kpi-descuentos" class="text-2xl font-black text-sky-700 mt-1">$0</p>
+          <span id="dash-kpi-cenabast" class="text-xs text-sky-600 font-semibold">CENABAST: $0</span>
         </div>
-
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-          <span class="text-xs text-slate-500 font-semibold uppercase tracking-wider">Cumplimiento Algoritmo FEFO</span>
-          <p class="text-2xl font-black text-teal-700 mt-1">98.5%</p>
-          <div class="mt-2 flex items-center text-xs text-emerald-600 font-semibold">
-            <span>0 mermas por caducidad</span>
-          </div>
+        <div class="bg-white p-5 rounded-2xl border border-slate-200">
+          <span class="text-xs text-slate-500 font-semibold uppercase">Alertas Operativas</span>
+          <p id="dash-kpi-alertas" class="text-2xl font-black text-amber-600 mt-1">0</p>
+          <span id="dash-kpi-alertas-sub" class="text-xs text-slate-500">FEFO y Stock Mínimo</span>
         </div>
-
       </div>
 
-      <!-- Gráfico y Desglose de Convenios -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-          <h3 class="text-sm font-bold text-slate-900">Distribución de Pagos por Previsión y Convenios</h3>
-          
-          <div class="space-y-3 text-xs">
-            <div>
-              <div class="flex justify-between font-semibold text-slate-700 mb-1">
-                <span>Isapres en Convenio (Banmédica, Colmena, Consalud)</span>
-                <span class="font-bold text-emerald-600">55% ($2.117.500)</span>
-              </div>
-              <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
-                <div class="bg-emerald-500 h-full rounded-full" style="width: 55%"></div>
-              </div>
-            </div>
-
-            <div>
-              <div class="flex justify-between font-semibold text-slate-700 mb-1">
-                <span>Seguros Complementarios / Bice Vida</span>
-                <span class="font-bold text-sky-600">25% ($962.500)</span>
-              </div>
-              <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
-                <div class="bg-sky-500 h-full rounded-full" style="width: 25%"></div>
-              </div>
-            </div>
-
-            <div>
-              <div class="flex justify-between font-semibold text-slate-700 mb-1">
-                <span>Copago Particular en Efectivo / Tarjeta</span>
-                <span class="font-bold text-amber-600">20% ($770.000)</span>
-              </div>
-              <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
-                <div class="bg-amber-500 h-full rounded-full" style="width: 20%"></div>
-              </div>
-            </div>
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
+          <h3 class="text-sm font-bold text-slate-900">Indicadores Comerciales por Categoría</h3>
+          <div class="h-64"><canvas id="chart-pos-categorias"></canvas></div>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
+          <h3 class="text-sm font-bold text-slate-900">Top Productos Vendidos y Rentabilidad</h3>
+          <div class="overflow-x-auto max-h-64">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="bg-slate-50 text-slate-700 border-b font-bold">
+                  <th class="py-2 px-3">Producto</th>
+                  <th class="py-2 px-3 text-center">Unid.</th>
+                  <th class="py-2 px-3 text-right">Vendido</th>
+                  <th class="py-2 px-3 text-right">Margen</th>
+                </tr>
+              </thead>
+              <tbody id="dash-top-productos-body" class="divide-y divide-slate-100"></tbody>
+            </table>
           </div>
         </div>
-
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
-          <div>
-            <h3 class="text-sm font-bold text-slate-900 mb-1">Generación de Reportes Tributarios y Sanitarios</h3>
-            <p class="text-xs text-slate-500 mb-4">Exportación directa de libros y balances para cumplimiento ante el Servicio de Impuestos Internos y fiscalización sanitaria del ISP.</p>
-          </div>
-
-          <div class="grid grid-cols-2 gap-3">
-            <button onclick="exportarReporte('SII_PDF')" class="p-3.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold text-center flex flex-col items-center justify-center gap-1.5 shadow-xs">
-              <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-              </svg>
-              Libro de Ventas SII (PDF)
-            </button>
-            <button onclick="exportarReporte('ISP_EXCEL')" class="p-3.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold text-center flex flex-col items-center justify-center gap-1.5 shadow-xs">
-              <svg class="w-5 h-5 text-emerald-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              Balance Controlados ISP (Excel)
-            </button>
-          </div>
-        </div>
-
       </div>
 
-    
-    <!-- ================================================================= -->
-    <!-- PESTAÑA: HORARIOS Y TURNOS DEL PERSONAL (GOOGLE & APPLE CALENDAR) -->
-    <!-- ================================================================= -->
-    <section id="view-turnos_pos" class="hidden space-y-6">
-      
-      <!-- Banner de Encabezado -->
-      <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-800 flex flex-wrap justify-between items-center gap-4">
+      <!-- Centro de Exportación Real PDF y Excel (RFP-12) -->
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-3">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-900">Centro de Reportes Exportables (PDF y Excel .xlsx Reales desde MySQL)</h3>
+            <p class="text-xs text-slate-500">Todos los reportes se generan en vivo con los datos reales de la base de datos.</p>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <input id="rep-desde" type="date" class="p-2 border border-slate-300 rounded-xl">
+            <span class="text-slate-400">a</span>
+            <input id="rep-hasta" type="date" class="p-2 border border-slate-300 rounded-xl">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+          <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 flex justify-between items-center">
+            <div><strong class="block text-slate-900">Libro de Ventas DTE (SII)</strong><span class="text-slate-500">Boletas y Facturas</span></div>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="descargarReporteReal('ventas_sii','pdf')" class="px-2.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg cursor-pointer">PDF</button>
+              <button type="button" onclick="descargarReporteReal('ventas_sii','xlsx')" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg cursor-pointer">Excel</button>
+            </div>
+          </div>
+          <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 flex justify-between items-center">
+            <div><strong class="block text-slate-900">Controlados ISP (404/405)</strong><span class="text-slate-500">Psicotrópicos y Estup.</span></div>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="descargarReporteReal('controlados_isp','pdf')" class="px-2.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg cursor-pointer">PDF</button>
+              <button type="button" onclick="descargarReporteReal('controlados_isp','xlsx')" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg cursor-pointer">Excel</button>
+            </div>
+          </div>
+          <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 flex justify-between items-center">
+            <div><strong class="block text-slate-900">Inventario & Lotes FEFO</strong><span class="text-slate-500">Vitrina, Bodega y Caducidad</span></div>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="descargarReporteReal('inventario_fefo','pdf')" class="px-2.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg cursor-pointer">PDF</button>
+              <button type="button" onclick="descargarReporteReal('inventario_fefo','xlsx')" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg cursor-pointer">Excel</button>
+            </div>
+          </div>
+          <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 flex justify-between items-center">
+            <div><strong class="block text-slate-900">Recetas Médicas</strong><span class="text-slate-500">Saldos y Vigencias</span></div>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="descargarReporteReal('recetas','pdf')" class="px-2.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg cursor-pointer">PDF</button>
+              <button type="button" onclick="descargarReporteReal('recetas','xlsx')" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg cursor-pointer">Excel</button>
+            </div>
+          </div>
+          <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 flex justify-between items-center">
+            <div><strong class="block text-slate-900">Órdenes de Compra</strong><span class="text-slate-500">Proveedores y Recepciones</span></div>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="descargarReporteReal('ordenes_compra','pdf')" class="px-2.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg cursor-pointer">PDF</button>
+              <button type="button" onclick="descargarReporteReal('ordenes_compra','xlsx')" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg cursor-pointer">Excel</button>
+            </div>
+          </div>
+          <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 flex justify-between items-center">
+            <div><strong class="block text-slate-900">Categorías y Productos</strong><span class="text-slate-500">Ventas y Margen Bruto</span></div>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="descargarReporteReal('categoria_producto','pdf')" class="px-2.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg cursor-pointer">PDF</button>
+              <button type="button" onclick="descargarReporteReal('categoria_producto','xlsx')" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg cursor-pointer">Excel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- VISTA 6: HORARIOS & TURNOS (REPARADA Y CONECTADA A MYSQL) -->
+    <!-- ============================================================ -->
+    <section id="view-turnos_pos" class="hidden space-y-5">
+      <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 rounded-2xl flex flex-wrap justify-between items-center gap-4">
         <div>
-          <span class="text-xs text-indigo-400 font-bold uppercase tracking-wider block mb-1">
-            ● GESTIÓN DE PERSONAL & JORNADAS LABORALES
-          </span>
-          <h2 class="text-2xl sm:text-3xl font-black tracking-tight">Horarios y Turnos de los Trabajadores</h2>
-          <p class="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl">
-            Consulta tus turnos asignados (Vicente Flores, Sebastián Torres, personal de bodega y cajeros), registra tu hora de entrada/salida y sincroniza tu horario con Google Calendar o Apple Calendar (.ics).
-          </p>
+          <span class="text-xs text-indigo-300 font-bold uppercase">Valor Agregado • Gestión de Personal</span>
+          <h2 class="text-xl font-black mt-1">Horarios, Reloj Control y Calendarios (Google / Apple .ics)</h2>
         </div>
-
-        <div class="flex flex-wrap gap-2">
-          <button onclick="descargarTodosTurnosIcs()" class="px-4 py-2.5 bg-white hover:bg-slate-100 text-slate-900 font-extrabold rounded-xl text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer">
-            <svg class="w-4 h-4 text-slate-800" fill="currentColor" viewBox="0 0 170 170">
-              <path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.16-1.9-14.42-6.08-3.7-3.04-7.66-7.83-11.91-14.35-6.19-9.59-11.03-20.73-14.52-33.43-3.48-12.69-5.23-24.81-5.23-36.36 0-16.14 4.09-29.67 12.27-40.59 8.18-10.92 18.57-16.49 31.17-16.71 4.58 0 9.87 1.15 15.89 3.44 6.01 2.29 10.15 3.48 12.41 3.59 1.96 0 6.13-1.25 12.51-3.75 6.38-2.5 11.75-3.65 16.11-3.44 12.06.66 21.84 5.39 29.35 14.19-10.66 6.42-15.88 15.35-15.66 26.79.22 8.93 3.69 16.33 10.42 22.21 6.73 5.88 14.86 9.3 24.39 10.27-2.18 6.64-4.89 13.33-8.15 20.08zM119.22 31.84c0-7.73 2.77-15.02 8.32-21.88 5.55-6.86 12.35-10.99 20.4-12.4 0 .98.05 1.9.05 2.76 0 7.62-2.93 15-8.79 22.14-5.86 7.13-12.63 11.23-20.31 12.3-.33-.98-.49-1.96-.49-2.92z"/>
-            </svg>
-            <span>🍏 Descargar Calendario Completo (.ics)</span>
-          </button>
+        <div class="flex gap-2">
+          <button type="button" onclick="marcarAsistenciaPOS('clock_in')" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs cursor-pointer">⏱️ Marcar Entrada</button>
+          <button type="button" onclick="marcarAsistenciaPOS('clock_out')" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white font-bold rounded-xl text-xs cursor-pointer">🚪 Marcar Salida</button>
+          <a href="api/schedules/ical.php" target="_blank" class="px-4 py-2 bg-white text-slate-900 font-extrabold rounded-xl text-xs">🍏 Exportar .ics</a>
         </div>
       </div>
-
-      <!-- Tarjeta de Reloj Control y Marcación de Entrada/Salida -->
-      <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs flex flex-wrap justify-between items-center gap-4">
-        
-        <div class="flex items-center gap-4">
-          <div class="w-14 h-14 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-700 flex items-center justify-center text-2xl font-bold">
-            ⏰
-          </div>
-          <div>
-            <div class="flex items-center gap-2">
-              <span id="reloj-control-hora" class="text-2xl font-black font-mono text-slate-900">08:28:15 hrs</span>
-              <span id="reloj-badge-estado" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                TURNO EN CURSO
-              </span>
-            </div>
-            <p class="text-xs text-slate-500 mt-0.5">
-              Trabajador: <strong id="reloj-operador-nombre" class="text-slate-800">Vicente Flores</strong> (Caja 02 • Turno Mañana 08:30 - 16:30)
-            </p>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-2.5">
-          <button onclick="marcarEntradaTrabajador()" id="btn-marcar-entrada" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer">
-            <span>⏱️</span>
-            <span>Marcar Entrada (08:28)</span>
-          </button>
-          <button onclick="marcarSalidaTrabajador()" id="btn-marcar-salida" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold rounded-xl text-xs flex items-center gap-1.5 border border-slate-300 transition-all cursor-pointer">
-            <span>🚪</span>
-            <span>Marcar Salida</span>
-          </button>
-        </div>
-
-      </div>
-
-      <!-- Filtro Rápido por Trabajador -->
-      <div class="flex items-center justify-between flex-wrap gap-3">
-        <h3 class="text-base font-extrabold text-slate-900">Próximos Turnos Programados para el Equipo</h3>
-        <div class="flex gap-1.5 text-xs">
-          <button onclick="filtrarTurnosPorOperador('TODOS')" id="btn-filtro-turnos-todos" class="px-3 py-1.5 rounded-lg font-bold bg-indigo-600 text-white shadow-2xs">Todos</button>
-          <button onclick="filtrarTurnosPorOperador('Vicente Flores')" id="btn-filtro-turnos-vicente" class="px-3 py-1.5 rounded-lg font-medium text-slate-600 hover:bg-slate-200">Vicente Flores</button>
-          <button onclick="filtrarTurnosPorOperador('Sebastián Torres')" id="btn-filtro-turnos-sebastian" class="px-3 py-1.5 rounded-lg font-medium text-slate-600 hover:bg-slate-200">Sebastián Torres (QF)</button>
-          <button onclick="filtrarTurnosPorOperador('Operador Bodega')" id="btn-filtro-turnos-bodega" class="px-3 py-1.5 rounded-lg font-medium text-slate-600 hover:bg-slate-200">Bodega FEFO</button>
-        </div>
-      </div>
-
-      <!-- Contenedor Dinámico de Tarjetas de Turnos -->
-      <div id="contenedor-turnos-pos" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <!-- Renderizado dinámico vía app.js -->
-      </div>
-
-    
-      <!-- ================================================================= -->
-      <!-- SECCIÓN INTEGRADA: HORARIOS Y TURNOS DEL PERSONAL (GOOGLE & APPLE) -->
-      <!-- ================================================================= -->
-      <div class="mt-8 space-y-6">
-        
-        <!-- Banner de Encabezado Turnos -->
-        <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 sm:p-7 rounded-3xl shadow-sm border border-slate-800 flex flex-wrap justify-between items-center gap-4">
-          <div>
-            <span class="text-xs text-indigo-400 font-bold uppercase tracking-wider block mb-1">
-              ● GESTIÓN DE PERSONAL & TURNOS ROTATIVOS (UNIDAD 3)
-            </span>
-            <h2 class="text-xl sm:text-2xl font-black tracking-tight">Horarios y Turnos del Personal Farmacéutico</h2>
-            <p class="text-xs text-slate-300 mt-1 max-w-2xl">
-              Turnos oficiales de los trabajadores. Sincroniza directamente con <strong>Google Calendar</strong> o descarga el archivo <strong>.ics para Apple Calendar (iPhone/Mac)</strong>.
-            </p>
-          </div>
-
-          <div class="flex flex-wrap gap-2">
-            <button onclick="descargarTodosTurnosIcs()" class="px-4 py-2.5 bg-white hover:bg-slate-100 text-slate-900 font-extrabold rounded-xl text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer">
-              🍏 <span>Descargar Todo a Apple Calendar (.ics)</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Reloj Control Inmediato -->
-        <div class="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-xs flex flex-wrap justify-between items-center gap-4">
-          <div class="flex items-center gap-3.5">
-            <div class="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-700 flex items-center justify-center text-xl font-bold">
-              ⏰
-            </div>
-            <div>
-              <div class="flex items-center gap-2">
-                <span id="reloj-control-hora-dash" class="text-xl font-black font-mono text-slate-900">08:28:00 hrs</span>
-                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                  TURNO EN CURSO
-                </span>
-              </div>
-              <p class="text-xs text-slate-500 mt-0.5">
-                Operador en Caja: <strong class="text-slate-800">Vicente Flores</strong> (Turno Mañana 08:30 - 16:30 hrs)
-              </p>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <button onclick="marcarEntradaTrabajador()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer">
-              <span>⏱️ Marcar Entrada</span>
-            </button>
-            <button onclick="marcarSalidaTrabajador()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold rounded-xl text-xs flex items-center gap-1.5 border border-slate-300 transition-all cursor-pointer">
-              <span>🚪 Marcar Salida</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Tarjetas Pre-Renderizadas de Turnos (100% Visibles Siempre) -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          
-          <!-- Turno 1: Vicente Flores -->
-          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between hover:shadow-md transition-all">
-            <div>
-              <div class="flex justify-between items-start gap-2 mb-2">
-                <span class="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded border bg-indigo-50 text-indigo-700 border-indigo-200">
-                  Vicente Flores (VENDEDOR)
-                </span>
-                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                  ✔ EN TURNO
-                </span>
-              </div>
-              <h4 class="font-extrabold text-sm text-slate-900 mt-1">Turno Mañana - Atención POS y Dispensación</h4>
-              <p class="text-xs text-indigo-600 font-bold mt-1">🗓️ Hoy (Martes 24 Nov) • ⏰ 08:30 a 16:30 hrs</p>
-              <p class="text-[11px] text-slate-500 mt-2">Dispensación de recetas médicas, cobranza POS y verificación de stock en vitrina.</p>
-              <p class="text-[11px] text-slate-400 mt-1">📍 FarmaRed Santiago Centro - Alameda #1020 (Caja 02)</p>
-            </div>
-            <div class="pt-4 mt-4 border-t border-slate-100 flex flex-col gap-2">
-              <button onclick="agregarTurnoGoogleCalendar(1)" class="w-full py-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs">
-                <svg class="w-4 h-4 text-red-500" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20a2 2 0 002 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM7 11h5v5H7z"/>
-                </svg>
-                <span>Agregar a Google Calendar</span>
-              </button>
-              <button onclick="descargarTurnoIcs(1)" class="w-full py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs">
-                <span>🍏 Descargar para Apple Calendar (.ics)</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Turno 2: Sebastián Torres (QF) -->
-          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between hover:shadow-md transition-all">
-            <div>
-              <div class="flex justify-between items-start gap-2 mb-2">
-                <span class="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded border bg-emerald-50 text-emerald-700 border-emerald-200">
-                  Sebastián Torres (QUIMICO_FARMACEUTICO)
-                </span>
-                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                  ✔ EN TURNO
-                </span>
-              </div>
-              <h4 class="font-extrabold text-sm text-slate-900 mt-1">Regencia Químico Farmacéutica y Controlados ISP</h4>
-              <p class="text-xs text-indigo-600 font-bold mt-1">🗓️ Hoy (Martes 24 Nov) • ⏰ 09:00 a 18:00 hrs</p>
-              <p class="text-[11px] text-slate-500 mt-2">Supervisión de recetas de psicotrópicos, firma digital libro ISP y regencia sanitaria legal.</p>
-              <p class="text-[11px] text-slate-400 mt-1">📍 FarmaRed Santiago Centro - Despacho Psicotrópicos</p>
-            </div>
-            <div class="pt-4 mt-4 border-t border-slate-100 flex flex-col gap-2">
-              <button onclick="agregarTurnoGoogleCalendar(2)" class="w-full py-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs">
-                <svg class="w-4 h-4 text-red-500" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20a2 2 0 002 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM7 11h5v5H7z"/>
-                </svg>
-                <span>Agregar a Google Calendar</span>
-              </button>
-              <button onclick="descargarTurnoIcs(2)" class="w-full py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs">
-                <span>🍏 Descargar para Apple Calendar (.ics)</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Turno 3: Bodega FEFO -->
-          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between hover:shadow-md transition-all">
-            <div>
-              <div class="flex justify-between items-start gap-2 mb-2">
-                <span class="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded border bg-amber-50 text-amber-700 border-amber-200">
-                  Operador Bodega (BODEGUERO)
-                </span>
-                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                  ✔ EN TURNO
-                </span>
-              </div>
-              <h4 class="font-extrabold text-sm text-slate-900 mt-1">Recepción de Laboratorios y Clasificación FEFO</h4>
-              <p class="text-xs text-indigo-600 font-bold mt-1">🗓️ Hoy (Martes 24 Nov) • ⏰ 08:00 a 16:00 hrs</p>
-              <p class="text-[11px] text-slate-500 mt-2">Recepción de despachos de Cenabast y laboratorios, rotulación FEFO y reposición.</p>
-              <p class="text-[11px] text-slate-400 mt-1">📍 FarmaRed Santiago Centro - Bodega Central Subterráneo</p>
-            </div>
-            <div class="pt-4 mt-4 border-t border-slate-100 flex flex-col gap-2">
-              <button onclick="agregarTurnoGoogleCalendar(3)" class="w-full py-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs">
-                <svg class="w-4 h-4 text-red-500" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20a2 2 0 002 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM7 11h5v5H7z"/>
-                </svg>
-                <span>Agregar a Google Calendar</span>
-              </button>
-              <button onclick="descargarTurnoIcs(3)" class="w-full py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs">
-                <span>🍏 Descargar para Apple Calendar (.ics)</span>
-              </button>
-            </div>
-          </div>
-
-        </div>
-
-      </div>
-
+      <div id="contenedor-turnos-pos" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
     </section>
 
   </main>
 
-  <!-- MODAL RBAC: ACCESO DENEGADO POR POLÍTICA DE SEGURIDAD Y NORMATIVA SANITARIA -->
-  <div id="modal-rbac-denegado" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-rose-200 text-slate-800 space-y-4 animate-in zoom-in-95 duration-200">
-      <div class="flex items-center gap-3">
-        <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center text-2xl font-bold border border-rose-200 shrink-0">
-          🔒
-        </div>
+  <!-- MODAL: NUEVA RECETA MÉDICA (FÍSICA O DIGITAL - RFP-09) -->
+  <div id="modal-receta" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 my-auto">
+      <div class="flex justify-between items-center mb-4 pb-3 border-b border-slate-200">
         <div>
-          <span class="text-[10px] font-black uppercase tracking-wider text-rose-600 block">CONTROL DE ACCESO SANITARIO (RBAC)</span>
-          <h3 class="text-base font-black text-slate-900">Módulo Restringido por Perfil</h3>
+          <h3 class="text-base font-black text-slate-900">Registrar y Validar Receta Médica</h3>
+          <p class="text-xs text-slate-500">Validación de RUT Módulo 11, médico prescriptor RNPI, vigencia y saldo.</p>
         </div>
+        <button type="button" onclick="cerrarModalReceta()" class="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">&times;</button>
       </div>
 
-      <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-2 text-xs">
-        <div class="flex justify-between items-center text-slate-500">
-          <span>Usuario Autenticado:</span>
-          <strong id="rbac-modal-user" class="text-slate-900">Vicente Flores</strong>
+      <form onsubmit="event.preventDefault(); guardarReceta();" class="space-y-3 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Formato:</label>
+            <select id="rec-formato" onchange="toggleArchivoRecetaDigital()" class="w-full p-2 border border-slate-300 rounded-xl bg-white font-bold">
+              <option value="FISICA">Receta Física</option>
+              <option value="DIGITAL">Receta Digital</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Tipo Receta:</label>
+            <select id="rec-tipo" class="w-full p-2 border border-slate-300 rounded-xl bg-white font-bold">
+              <option value="SIMPLE">Simple</option>
+              <option value="RETENIDA">Retenida (Psicotrópico)</option>
+              <option value="CHEQUE">Cheque (Estupefaciente)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Folio Receta:</label>
+            <input id="rec-folio" type="text" placeholder="Auto (ej. REC-2026-1020)" class="w-full p-2 border border-slate-300 rounded-xl font-mono">
+          </div>
         </div>
-        <div class="flex justify-between items-center text-slate-500">
-          <span>Rol Asignado:</span>
-          <span id="rbac-modal-role" class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800">VENDEDOR</span>
-        </div>
-        <div class="flex justify-between items-center text-slate-500">
-          <span>Módulo Solicitado:</span>
-          <strong id="rbac-modal-modulo" class="text-rose-700">Libro Oficial ISP (Psicotrópicos)</strong>
-        </div>
-      </div>
 
-      <div class="p-3.5 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900 space-y-1">
-        <strong class="flex items-center gap-1.5 font-bold">
-          <span>⚖️</span> Justificación Normativa (ISP / Código Sanitario):
-        </strong>
-        <p id="rbac-modal-justificacion" class="text-[11.5px] text-amber-800 leading-relaxed">
-          Según el D.S. 404/405 y D.S. 466, la custodia de medicamentos psicotrópicos, la visación de recetas retenidas y la firma de libros oficiales es facultad indelegable del Químico Farmacéutico Regente.
-        </p>
-      </div>
+        <div id="rec-digital-box" class="hidden p-2.5 bg-sky-50 border border-sky-200 rounded-xl">
+          <label class="block font-bold text-sky-900 mb-1">Referencia / Archivo de Receta Digital (PDF/Imagen/Código):</label>
+          <input id="rec-archivo" type="text" placeholder="ej. receta_digital_fonasa_8821.pdf" class="w-full p-2 bg-white border border-sky-300 rounded-lg">
+        </div>
 
-      <div class="pt-2 flex flex-col sm:flex-row gap-2">
-        <button onclick="cerrarModalRBACDenegado()" class="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-xs transition-all cursor-pointer">
-          Volver a Mis Módulos Habilitados
-        </button>
-        <button onclick="cerrarSesionSaaS()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs border border-slate-300 transition-all cursor-pointer">
-          Cambiar Usuario
-        </button>
-      </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">RUT Paciente (Módulo 11) *</label>
+            <input id="rec-rut-pac" type="text" required placeholder="12.345.678-5" class="w-full p-2 border border-slate-300 rounded-xl font-mono">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Nombre Paciente *</label>
+            <input id="rec-nombre-pac" type="text" required placeholder="Juan Alberto Pérez Soto" class="w-full p-2 border border-slate-300 rounded-xl">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">RUT Médico *</label>
+            <input id="rec-rut-med" type="text" required placeholder="8.765.432-K" class="w-full p-2 border border-slate-300 rounded-xl font-mono">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Nombre Médico *</label>
+            <input id="rec-nombre-med" type="text" required placeholder="Dr. Alejandro Morales" class="w-full p-2 border border-slate-300 rounded-xl">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">RNPI Médico *</label>
+            <input id="rec-rnpi-med" type="text" required placeholder="44912" class="w-full p-2 border border-slate-300 rounded-xl font-mono">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block font-bold text-slate-700 mb-1">Medicamento Prescrito:</label>
+            <select id="rec-producto" class="w-full p-2 border border-slate-300 rounded-xl bg-white"></select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Fecha Emisión *</label>
+            <input id="rec-emision" type="date" required class="w-full p-2 border border-slate-300 rounded-xl">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Vigencia (días) / Dosis</label>
+            <div class="flex gap-1">
+              <input id="rec-vigencia" type="number" min="1" max="180" value="30" class="w-1/2 p-2 border border-slate-300 rounded-xl font-mono" title="Días vigencia">
+              <input id="rec-dosis" type="number" min="1" max="12" value="1" class="w-1/2 p-2 border border-slate-300 rounded-xl font-mono" title="Dosis autorizadas">
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Indicaciones / Posología (se cifra con AES-256-GCM en BD):</label>
+          <textarea id="rec-indicaciones" rows="2" placeholder="Ej. 1 comprimido cada 12 horas por 10 días" class="w-full p-2 border border-slate-300 rounded-xl"></textarea>
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="cerrarModalReceta()" class="px-4 py-2 border border-slate-300 rounded-xl font-bold text-slate-700 cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-extrabold cursor-pointer">Guardar y Validar Receta</button>
+        </div>
+      </form>
     </div>
   </div>
 
-
-  <!-- MODAL: AUTENTICACIÓN REQUERIDA PARA ROL ADMINISTRADOR -->
-  <div id="modal-auth-admin" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200">
-      <div class="text-center space-y-1.5 mb-4">
-        <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-700 flex items-center justify-center font-bold text-xl mx-auto mb-2">
-          🔒
-        </div>
-        <h3 class="text-base font-extrabold text-slate-900">Autenticación Gerencial</h3>
-        <p class="text-xs text-slate-500">Ingrese la contraseña oficial para acceder al perfil de Administrador.</p>
-      </div>
-
-      <div class="space-y-3 text-xs">
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">Contraseña de Administrador:</label>
-          <input id="prompt-admin-pass" type="password" placeholder="inacap2026" class="w-full p-2.5 border border-slate-300 rounded-xl font-mono font-bold outline-none focus:ring-2 focus:ring-indigo-500">
-          <p class="text-[10px] text-slate-400 mt-1">Clave oficial: <strong class="text-emerald-700">inacap2026</strong></p>
-        </div>
-
-        <div id="prompt-auth-error" class="hidden p-2 bg-rose-50 text-rose-800 rounded-lg font-semibold text-center text-[11px]">
-          Contraseña incorrecta. Acceso denegado.
-        </div>
-
-        <div class="flex gap-2 pt-2">
-          <button onclick="cancelarAuthAdmin()" class="flex-1 py-2.5 border border-slate-300 text-slate-700 font-bold rounded-xl hover:bg-slate-50">
-            Cancelar
-          </button>
-          <button onclick="confirmarAuthAdmin()" class="flex-1 py-2.5 bg-indigo-700 hover:bg-indigo-800 text-white font-bold rounded-xl shadow-xs">
-            Confirmar
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-
-  <!-- ============================================================== -->
-  <!-- MODAL: PREVISUALIZACIÓN DE BOLETA ELECTRÓNICA DTE (SII) -->
-  <!-- ============================================================== -->
+  <!-- MODAL: COMPROBANTE DTE (BOLETA 39 O FACTURA 33) -->
   <div id="modal-boleta" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-in">
-      
-      <!-- Encabezado Tributario del DTE -->
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
       <div class="text-center pb-3 border-b border-dashed border-slate-300">
-        <div class="inline-block p-1.5 rounded-lg bg-emerald-50 text-emerald-700 font-extrabold text-xs mb-1">
-          R.U.T.: 76.849.201-4
-        </div>
-        <h4 class="text-sm font-black text-slate-900 uppercase">FARMACIA INTEGRAL CHILE SpA</h4>
-        <p class="text-[11px] text-slate-500">Giro: Venta Minorista de Medicamentos e Insumos Médicos</p>
-        <p class="text-[10px] text-slate-400">Casa Matriz: Alameda Lib. B. O'Higgins 1245, Santiago Centro</p>
+        <div class="inline-block p-1.5 rounded-lg bg-emerald-50 text-emerald-700 font-extrabold text-xs mb-1">R.U.T.: 76.849.201-8</div>
+        <h4 class="text-sm font-black text-slate-900 uppercase">FARMACIA FARMARED CHILE SpA</h4>
+        <p class="text-[10px] text-slate-400">Alameda Lib. B. O'Higgins 1245, Santiago Centro</p>
         <div class="mt-2 py-1 px-3 bg-slate-100 rounded-md font-bold text-xs text-slate-800 inline-block font-mono">
-          BOLETA ELECTRÓNICA N° <span id="modal-dte-folio">004829</span>
+          <span id="modal-dte-titulo">BOLETA ELECTRÓNICA</span> N° <span id="modal-dte-folio">000000</span>
         </div>
-        <p class="text-[10px] text-slate-500 mt-1">S.I.I. - SANTIAGO CENTRO</p>
       </div>
 
-      <!-- Datos de la Transacción -->
       <div class="py-2.5 border-b border-dashed border-slate-300 text-xs space-y-1">
-        <div class="flex justify-between text-slate-600">
-          <span>Fecha/Hora:</span>
-          <span id="modal-dte-fecha" class="font-mono">05/09/2026 19:50</span>
-        </div>
-        <div class="flex justify-between text-slate-600">
-          <span>Cajero:</span>
-          <span class="font-medium">Vicente Flores (Caja 02)</span>
-        </div>
-        <div class="flex justify-between text-slate-600">
-          <span>Cliente:</span>
-          <span id="modal-dte-cliente" class="font-medium">Juan Alberto Pérez Soto</span>
-        </div>
-        <div class="flex justify-between text-slate-600">
-          <span>RUT:</span>
-          <span id="modal-dte-rut" class="font-mono">12.345.678-9</span>
-        </div>
-        <div class="flex justify-between text-slate-600">
-          <span>Forma de Pago:</span>
-          <span id="modal-dte-pago" class="font-bold text-emerald-700">Tarjeta Débito</span>
-        </div>
+        <div class="flex justify-between"><span class="text-slate-500">Fecha/Hora:</span><span id="modal-dte-fecha" class="font-mono"></span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Cajero:</span><span id="modal-dte-cajero" class="font-medium"></span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Receptor:</span><span id="modal-dte-cliente" class="font-medium"></span></div>
+        <div class="flex justify-between"><span class="text-slate-500">RUT:</span><span id="modal-dte-rut" class="font-mono"></span></div>
+        <div id="modal-dte-factura-meta" class="hidden text-[11px] text-slate-600 pt-1 border-t border-slate-100"></div>
+        <div class="flex justify-between"><span class="text-slate-500">Medio de Pago:</span><span id="modal-dte-pago" class="font-bold text-emerald-700"></span></div>
       </div>
 
-      <!-- Detalle de Productos -->
       <div class="py-2.5 border-b border-dashed border-slate-300 text-xs">
-        <div class="font-bold text-slate-700 mb-1.5">Detalle de Medicamentos:</div>
-        <div id="modal-dte-items" class="space-y-1 max-h-36 overflow-y-auto pr-1">
-          <!-- Se puebla mediante app.js -->
-        </div>
+        <div class="font-bold text-slate-700 mb-1">Detalle (con Lote FEFO):</div>
+        <div id="modal-dte-items" class="space-y-1 max-h-36 overflow-y-auto"></div>
       </div>
 
-      <!-- Totales -->
       <div class="py-2.5 border-b border-slate-300 text-xs space-y-1">
-        <div class="flex justify-between text-slate-600">
-          <span>Monto Afecto / Neto:</span>
-          <span id="modal-dte-neto" class="font-mono">$0</span>
-        </div>
-        <div class="flex justify-between text-slate-600">
-          <span>IVA (19%):</span>
-          <span id="modal-dte-iva" class="font-mono">$0</span>
-        </div>
+        <div class="flex justify-between"><span class="text-slate-500">Neto:</span><span id="modal-dte-neto" class="font-mono">$0</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">IVA (19%):</span><span id="modal-dte-iva" class="font-mono">$0</span></div>
         <div class="flex justify-between text-base font-black text-slate-900 pt-1">
           <span>TOTAL PAGADO:</span>
           <span id="modal-dte-total" class="font-mono text-emerald-700">$0</span>
         </div>
       </div>
 
-      <!-- Timbre Electrónico SII (TED Simulado) -->
-      <div class="py-3 text-center">
-        <div class="timbre-ted-box rounded-md mb-1.5 flex items-center justify-center">
-          <span class="text-[9px] font-mono bg-white/90 px-2 py-0.5 rounded text-slate-900 font-bold tracking-widest border border-slate-400">
-            [TIMBRE ELECTRÓNICO SII - RES. EX. N° 19/2008]
-          </span>
-        </div>
-        <p class="text-[9px] text-slate-400">Verifique documento tributario en www.sii.cl con el código de autorización</p>
+      <div class="py-2.5 text-center">
+        <p id="modal-dte-ted" class="text-[9px] font-mono bg-slate-100 px-2 py-1 rounded text-slate-700 break-all"></p>
       </div>
 
-      <!-- Botones de Acción del Modal -->
-      <div class="flex gap-2 text-xs pt-2">
-        <button onclick="cerrarModalBoleta()" class="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl shadow-xs">
-          Nueva Venta
-        </button>
-        <button onclick="imprimirBoleta()" class="px-4 py-2.5 border border-slate-300 text-slate-700 font-bold rounded-xl hover:bg-slate-50 flex items-center gap-1.5">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-          </svg>
-          Imprimir
-        </button>
+      <div class="flex gap-2 text-xs pt-1">
+        <button type="button" onclick="cerrarModalBoleta()" class="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl cursor-pointer">Nueva Venta</button>
+        <button type="button" onclick="descargarUltimoDtePDF()" class="px-3.5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl cursor-pointer">📄 PDF</button>
+        <button type="button" onclick="window.print()" class="px-3.5 py-2.5 border border-slate-300 text-slate-700 font-bold rounded-xl hover:bg-slate-50 cursor-pointer">🖨️</button>
       </div>
-
     </div>
   </div>
 
-  <!-- ============================================================== -->
-  <!-- MODAL: TRANSFERENCIA INTERNA BODEGA ➔ VITRINA -->
-  <!-- ============================================================== -->
+  <!-- MODAL: TRANSFERENCIA BODEGA -> VITRINA -->
   <div id="modal-transfer" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
-      
-      <div class="flex items-center gap-3 mb-2">
-        <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-          </svg>
+      <h3 class="text-base font-extrabold text-slate-900 mb-1">Traspasar Stock Bodega → Vitrina</h3>
+      <p class="text-xs text-slate-500 mb-4">Solo se permiten lotes vigentes ordenados por fecha FEFO.</p>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Seleccionar Lote en Bodega:</label>
+          <select id="transfer-lote-select" class="w-full p-2.5 border border-slate-300 rounded-xl bg-white"></select>
         </div>
         <div>
-          <h3 class="text-base font-extrabold text-slate-900">Reabastecer Mostrador (Vitrina)</h3>
-          <p class="text-xs text-slate-500">Traspaso interno de existencias bajo algoritmo FEFO.</p>
+          <label class="block font-semibold text-slate-700 mb-1">Cantidad a Trasladar:</label>
+          <input id="transfer-cantidad" type="number" min="1" value="10" class="w-full p-2.5 border border-slate-300 rounded-xl font-mono font-bold">
         </div>
       </div>
-      
-      <div class="space-y-3.5 text-xs my-4">
-        <div>
-          <label class="block font-semibold text-slate-700 mb-1">Seleccionar Fármaco y Lote en Bodega:</label>
-          <select id="transfer-lote-select" class="w-full p-2.5 border border-slate-300 rounded-xl outline-none bg-white font-medium text-slate-800">
-            <!-- Se puebla mediante app.js -->
-          </select>
-        </div>
-        <div>
-          <label class="block font-semibold text-slate-700 mb-1">Cantidad de Unidades a Trasladar a Vitrina:</label>
-          <input id="transfer-cantidad" type="number" min="1" value="10" class="w-full p-2.5 border border-slate-300 rounded-xl outline-none font-mono font-bold text-slate-800">
-          <p class="text-[11px] text-slate-400 mt-1">Se descontarán de la Bodega Central y estarán disponibles de inmediato para el POS.</p>
-        </div>
+      <div class="flex justify-end gap-2 text-xs pt-4">
+        <button type="button" onclick="cerrarModalTransferencia()" class="px-4 py-2 border border-slate-300 rounded-xl font-bold cursor-pointer">Cancelar</button>
+        <button type="button" onclick="ejecutarTransferencia()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl cursor-pointer">Confirmar Traslado</button>
       </div>
-
-      <div class="flex justify-end gap-2 text-xs pt-2">
-        <button onclick="cerrarModalTransferencia()" class="px-4 py-2.5 border border-slate-300 text-slate-700 font-bold rounded-xl hover:bg-slate-50">
-          Cancelar
-        </button>
-        <button onclick="ejecutarTransferencia()" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-xs">
-          Confirmar Traslado
-        </button>
-      </div>
-
     </div>
   </div>
 
-  <!-- CONTENEDOR FLOTANTE PARA TOAST NOTIFICATIONS AMIGABLES -->
+  <!-- MODAL: RECUPERACIÓN DE CONTRASEÑA -->
+  <div id="modal-recuperar-pos" class="hidden fixed inset-0 bg-slate-900/80 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 text-xs">
+      <div class="flex justify-between items-center">
+        <h3 class="text-base font-extrabold text-slate-900">Recuperar Contraseña</h3>
+        <button type="button" onclick="cerrarModalRecuperarCuentaPOS()" class="text-slate-400 text-lg font-bold cursor-pointer">&times;</button>
+      </div>
+      <div id="rec-pos-paso-1" class="space-y-3">
+        <p class="text-slate-600">Ingrese su correo institucional para recibir un token de restablecimiento (válido por 30 minutos).</p>
+        <input id="rec-pos-email" type="email" placeholder="usuario@farmacia.cl" class="w-full p-2.5 border border-slate-300 rounded-xl">
+        <button type="button" onclick="solicitarCodigoRecuperacionPOS()" class="w-full py-2.5 bg-emerald-600 text-white font-bold rounded-xl cursor-pointer">Enviar Instrucciones</button>
+      </div>
+      <div id="rec-pos-paso-2" class="hidden space-y-3">
+        <p class="text-emerald-800 bg-emerald-50 border border-emerald-200 p-2.5 rounded-xl">Si la cuenta existe, se envió el token al correo. Ingréselo junto con su nueva contraseña (mín. 8 caracteres).</p>
+        <input id="rec-pos-pin" type="text" placeholder="Token recibido por correo" class="w-full p-2.5 border border-slate-300 rounded-xl font-mono">
+        <input id="rec-pos-nueva-pass" type="password" placeholder="Nueva contraseña (mín. 8 caracteres)" class="w-full p-2.5 border border-slate-300 rounded-xl">
+        <button type="button" onclick="restablecerPasswordConCodigoPOS()" class="w-full py-2.5 bg-emerald-600 text-white font-bold rounded-xl cursor-pointer">Restablecer Contraseña</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL RBAC DENEGADO -->
+  <div id="modal-rbac-denegado" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-200 space-y-4 text-xs">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center text-xl">🔒</div>
+        <div>
+          <span class="text-[10px] font-black uppercase text-rose-600 block">CONTROL DE ACCESO RBAC</span>
+          <h3 class="text-base font-black text-slate-900">Módulo Restringido para su Rol</h3>
+        </div>
+      </div>
+      <p id="rbac-modal-justificacion" class="text-slate-600 bg-amber-50 border border-amber-200 p-3 rounded-xl"></p>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="cerrarModalRBACDenegado()" class="px-4 py-2 bg-slate-900 text-white font-bold rounded-xl cursor-pointer">Entendido</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none"></div>
 
-  <!-- ============================================================== -->
-  <!-- PIE DE PÁGINA ACADÉMICO OFICIAL CON PROFESOR JUAN JOSÉ MIR CASTILLO -->
-  <!-- ============================================================== -->
-  <footer class="bg-white border-t border-slate-200 text-slate-500 text-xs py-5 mt-auto">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap justify-between items-center gap-3">
-      
-      <div class="flex items-center space-x-2">
-        <span class="font-black text-slate-800 tracking-wider">INACAP</span>
-        <span class="text-slate-300">|</span>
-        <span class="font-semibold text-slate-700">Área Tecnologías de la Información y Ciberseguridad</span>
-      </div>
-
-      <div class="text-center sm:text-right text-[11px] space-y-0.5">
-        <p class="font-medium text-slate-700">
-          Proyecto Integrado (AP-N4-C1) • <span class="font-bold text-slate-900">Docente Evaluador: Juan José Mir Castillo</span>
-        </p>
-        <p class="text-slate-500">
-          Desarrollado por: <strong class="text-slate-800">Vicente Flores</strong> & <strong class="text-slate-800">Sebastián Torres</strong>
-        </p>
-      </div>
-
+  <footer class="bg-white border-t border-slate-200 text-slate-500 text-xs py-4 mt-auto">
+    <div class="max-w-7xl mx-auto px-4 flex flex-wrap justify-between items-center gap-2">
+      <span class="font-bold text-slate-700">FarmaRed Chile • Sistema Integral de Farmacia Privada</span>
+      <span>Cumplimiento ISP (D.S. 404/405/466), Ley CENABAST N° 21.198, SII DTE (39/33) & Ley 19.628</span>
     </div>
   </footer>
 
-  <!-- SCRIPT LOGICO SPA -->
-  <script src="assets/js/app.js?v=4.2.0"></script>
-
-  <!-- ============================================================== -->
-  <!-- MODAL DE RECUPERACIÓN DE CONTRASEÑA (POS) -->
-  <!-- ============================================================== -->
-  <div id="modal-recuperar-pos" class="hidden fixed inset-0 bg-slate-900/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-200 animate-scale-up">
-      <div class="flex justify-between items-center mb-4">
-        <div class="flex items-center gap-2">
-          <div class="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 flex items-center justify-center font-bold">
-            🔑
-          </div>
-          <div>
-            <h3 class="text-base font-extrabold text-slate-900">Recuperación de Contraseña</h3>
-            <p class="text-xs text-slate-500">Restablecimiento seguro de clave</p>
-          </div>
-        </div>
-        <button onclick="cerrarModalRecuperarCuentaPOS()" class="text-slate-400 hover:text-slate-600 text-lg font-bold">✕</button>
-      </div>
-
-      <div id="rec-pos-paso-1" class="space-y-3.5 text-xs">
-        <p class="text-slate-600">Ingrese su correo registrado en FarmaRed para generar un código PIN de verificación.</p>
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">Correo Institucional:</label>
-          <input id="rec-pos-email" type="email" value="cajero@farmacia.cl" class="w-full p-2.5 border border-slate-300 rounded-xl font-medium outline-none focus:ring-2 focus:ring-indigo-500">
-        </div>
-        <button onclick="solicitarCodigoRecuperacionPOS()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold rounded-xl shadow-xs cursor-pointer">
-          Generar Código PIN de Verificación
-        </button>
-      </div>
-
-      <div id="rec-pos-paso-2" class="hidden space-y-3.5 text-xs">
-        <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-[11px]">
-          <strong>Código generado con éxito:</strong> Ingréselo a continuación junto con su nueva clave.
-        </div>
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">Código PIN (6 dígitos):</label>
-          <input id="rec-pos-pin" type="text" placeholder="ej. 849201" maxlength="6" class="w-full p-2.5 border border-slate-300 rounded-xl font-mono font-bold text-center text-lg outline-none focus:ring-2 focus:ring-indigo-500">
-        </div>
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">Nueva Contraseña:</label>
-          <input id="rec-pos-nueva-pass" type="password" placeholder="Mínimo 6 caracteres" class="w-full p-2.5 border border-slate-300 rounded-xl font-medium outline-none focus:ring-2 focus:ring-indigo-500">
-        </div>
-        <button onclick="restablecerPasswordConCodigoPOS()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl shadow-xs cursor-pointer">
-          Actualizar y Restablecer Contraseña
-        </button>
-      </div>
-    </div>
-  </div>
+  <script src="assets/js/farmared_common.js?v=5.0.0"></script>
+  <script src="assets/js/app.js?v=5.0.0"></script>
 </body>
 </html>

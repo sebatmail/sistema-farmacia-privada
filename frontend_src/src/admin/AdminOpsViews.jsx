@@ -494,8 +494,8 @@ export function AdminAgreementsView({ convenios = [], onReload, onToast }) {
               </div>
             </form>
           </div>
-        </div>,
-        document.body
+        </div>
+      
       )}
     </div>
   );

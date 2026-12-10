@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Printer, Plus, CheckCircle2, X, FileText, Truck, Building2, Receipt, AlertTriangle } from 'lucide-react';
+import {
+  Modal, ModalOverlay, ModalContent, ModalBody, ModalCloseButton
+} from '@chakra-ui/react';
+import { Printer, Plus, CheckCircle2, FileText, Truck, Building2, Receipt, AlertTriangle } from 'lucide-react';
 import { apiFetch, formatCLP, validarRutChile, exportPDF, exportExcel, exportOrderPDF } from '../shared/utils';
 
 export function AdminLotsView({ lotes = [], alertas = [], productos = [], onReload, onToast }) {
@@ -263,31 +265,31 @@ export function AdminPurchaseOrdersView({ ordenes = [], proveedores = [], produc
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="bg-white/5 border-b border-white/10 text-slate-400 uppercase text-[10.5px]">
-                <th className="py-3 px-3">Folio OC</th>
-                <th className="py-3 px-3">Proveedor</th>
-                <th className="py-3 px-3">Emisión</th>
-                <th className="py-3 px-3">Detalle</th>
-                <th className="py-3 px-3 text-right">Total (c/IVA)</th>
-                <th className="py-3 px-3 text-center">Estado</th>
-                <th className="py-3 px-3 text-center">Acciones & Plantilla</th>
+              <tr className="bg-white/5 border-b border-white/10 text-slate-400 uppercase text-[10px]">
+                <th className="py-2.5 px-2.5">Folio OC</th>
+                <th className="py-2.5 px-2.5">Proveedor</th>
+                <th className="py-2.5 px-2.5">Emisión</th>
+                <th className="py-2.5 px-2.5">Detalle</th>
+                <th className="py-2.5 px-2.5 text-right">Total</th>
+                <th className="py-2.5 px-2.5 text-center">Estado</th>
+                <th className="py-2.5 px-2.5 text-center">Acciones & Plantilla</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5 text-slate-300">
               {ordenes.map(oc => (
                 <tr key={oc.id} className="hover:bg-white/5">
-                  <td className="py-2.5 px-3 font-mono font-bold text-indigo-300 whitespace-nowrap">{oc.folio_oc}</td>
-                  <td className="py-2.5 px-3"><strong className="text-white">{oc.proveedor_nombre}</strong><div className="text-[10px] font-mono text-slate-400">{oc.proveedor_rut}</div></td>
-                  <td className="py-2.5 px-3 font-mono whitespace-nowrap">{oc.fecha_emision}</td>
-                  <td className="py-2.5 px-3 max-w-[190px] truncate">{(oc.detalles || []).map(d => `${d.cantidad_solicitada}x ${d.producto_nombre}`).join(', ')}</td>
-                  <td className="py-2.5 px-3 text-right font-mono font-bold text-white whitespace-nowrap">{formatCLP(oc.total)}</td>
-                  <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                  <td className="py-2.5 px-2.5 font-mono font-bold text-indigo-300 whitespace-nowrap text-[11px]">{oc.folio_oc}</td>
+                  <td className="py-2.5 px-2.5 max-w-[155px]"><strong className="text-white block truncate">{oc.proveedor_nombre}</strong><div className="text-[10px] font-mono text-slate-400">{oc.proveedor_rut}</div></td>
+                  <td className="py-2.5 px-2.5 font-mono whitespace-nowrap text-[11px]">{oc.fecha_emision}</td>
+                  <td className="py-2.5 px-2.5 max-w-[140px] truncate">{(oc.detalles || []).map(d => `${d.cantidad_solicitada}x ${d.producto_nombre}`).join(', ')}</td>
+                  <td className="py-2.5 px-2.5 text-right font-mono font-bold text-white whitespace-nowrap">{formatCLP(oc.total)}</td>
+                  <td className="py-2.5 px-2.5 text-center whitespace-nowrap">
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                       oc.estado === 'RECIBIDA' ? 'bg-emerald-500/20 text-emerald-300' :
                       oc.estado === 'EMITIDA' ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-700 text-slate-300'
                     }`}>{oc.estado}</span>
                   </td>
-                  <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                  <td className="py-2.5 px-2.5 text-center whitespace-nowrap">
                     <div className="flex justify-center items-center gap-1">
                       <button type="button" onClick={() => setPrintPreviewOc(oc)} className="px-2 py-1 bg-indigo-500/20 hover:bg-indigo-500/35 text-indigo-300 rounded-lg font-bold text-[10px] cursor-pointer inline-flex items-center gap-1">
                         <Printer className="w-3 h-3" /> Plantilla OC
@@ -295,7 +297,7 @@ export function AdminPurchaseOrdersView({ ordenes = [], proveedores = [], produc
                       {oc.estado === 'EMITIDA' && (
                         <>
                           <button type="button" onClick={() => recepcionar(oc.id)} className="px-2 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-bold text-[10px] cursor-pointer">✓ Recepcionar</button>
-                          <button type="button" onClick={() => cancelar(oc.id)} title="Cancelar OC" className="px-2 py-1 bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 rounded-lg font-bold text-[10px] cursor-pointer">✕</button>
+                          <button type="button" onClick={() => cancelar(oc.id)} title="Cancelar OC" className="px-1.5 py-1 bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 rounded-lg font-bold text-[10px] cursor-pointer">✕</button>
                         </>
                       )}
                     </div>
@@ -307,36 +309,40 @@ export function AdminPurchaseOrdersView({ ordenes = [], proveedores = [], produc
         </div>
       </div>
 
-      {/* PLANTILLA IMPRIMIBLE DETERMINADA DE ORDEN DE COMPRA (Slide 4 Requirement) */}
-      {printPreviewOc && createPortal(
-        <div className="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-white text-slate-900 rounded-3xl max-w-2xl w-full p-5 sm:p-7 shadow-2xl space-y-5 text-xs my-auto animate-slide-up">
+      {/* CHAKRA PLANTILLA IMPRIMIBLE DETERMINADA DE ORDEN DE COMPRA (Slide 4 Requirement) */}
+      <Modal isOpen={Boolean(printPreviewOc)} onClose={() => setPrintPreviewOc(null)} isCentered scrollBehavior="inside" size="2xl" motionPreset="scale">
+        <ModalOverlay bg="blackAlpha.800" backdropFilter="blur(8px)" />
+        <ModalContent borderRadius="24px" bg="#FFFFFF" color="#0F172A" className="shadow-2xl text-slate-900">
+          <ModalCloseButton color="#475569" />
+          <ModalBody p={{ base: 5, sm: 7 }} color="#0F172A">
+            {printPreviewOc && (
+              <div className="space-y-5 text-xs text-slate-900">
             <div className="flex flex-wrap justify-between items-start gap-3 border-b-2 border-slate-900 pb-4">
               <div>
                 <span className="text-[10px] font-black uppercase text-emerald-700 tracking-wider">FARMARED CHILE SpA · RUT 76.849.201-8</span>
                 <h3 className="text-lg sm:text-xl font-black text-slate-900">ORDEN DE COMPRA OFICIAL</h3>
-                <p className="text-slate-500">Alameda Lib. B. O&apos;Higgins 1245, Santiago Centro</p>
+                <p className="text-slate-600">Alameda Lib. B. O&apos;Higgins 1245, Santiago Centro</p>
               </div>
               <div className="text-left sm:text-right shrink-0">
                 <span className="font-mono font-black text-base sm:text-lg text-indigo-700 block">{printPreviewOc.folio_oc}</span>
-                <span className="inline-block px-2 py-0.5 rounded bg-slate-100 font-bold text-[10px] whitespace-nowrap">Estado: {printPreviewOc.estado}</span>
+                <span className="inline-block px-2 py-0.5 rounded bg-slate-200 text-slate-800 font-bold text-[10px] whitespace-nowrap">Estado: {printPreviewOc.estado}</span>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+            <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200 text-slate-800">
               <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Proveedor Adjudicado</span>
+                <span className="text-[10px] font-bold text-slate-500 uppercase block">Proveedor Adjudicado</span>
                 <strong className="text-sm text-slate-900 block">{printPreviewOc.proveedor_nombre}</strong>
-                <span className="font-mono text-slate-600">RUT: {printPreviewOc.proveedor_rut}</span>
+                <span className="font-mono text-slate-700">RUT: {printPreviewOc.proveedor_rut}</span>
               </div>
               <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Condiciones & Fechas</span>
-                <div>Emisión: <strong className="font-mono">{printPreviewOc.fecha_emision}</strong></div>
-                <div>Entrega Esperada: <strong className="font-mono">{printPreviewOc.fecha_esperada || 'A convenir'}</strong></div>
+                <span className="text-[10px] font-bold text-slate-500 uppercase block">Condiciones & Fechas</span>
+                <div>Emisión: <strong className="font-mono text-slate-900">{printPreviewOc.fecha_emision}</strong></div>
+                <div>Entrega Esperada: <strong className="font-mono text-slate-900">{printPreviewOc.fecha_esperada || 'A convenir'}</strong></div>
               </div>
             </div>
 
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-left border-collapse text-slate-900">
               <thead>
                 <tr className="bg-slate-900 text-white text-[11px]">
                   <th className="py-2 px-3">Código ISP</th>
@@ -346,33 +352,33 @@ export function AdminPurchaseOrdersView({ ordenes = [], proveedores = [], produc
                   <th className="py-2 px-3 text-right">Subtotal</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-slate-200 text-slate-800">
                 {(printPreviewOc.detalles || []).map((d, i) => (
                   <tr key={i}>
-                    <td className="py-2 px-3 font-mono font-bold">{d.codigo_isp}</td>
-                    <td className="py-2 px-3 font-semibold">{d.producto_nombre}</td>
-                    <td className="py-2 px-3 text-center font-mono">{d.cantidad_solicitada}</td>
-                    <td className="py-2 px-3 text-right font-mono">{formatCLP(d.precio_unitario)}</td>
-                    <td className="py-2 px-3 text-right font-mono font-bold">{formatCLP(d.subtotal)}</td>
+                    <td className="py-2 px-3 font-mono font-bold text-slate-900">{d.codigo_isp}</td>
+                    <td className="py-2 px-3 font-semibold text-slate-900">{d.producto_nombre}</td>
+                    <td className="py-2 px-3 text-center font-mono text-slate-800">{d.cantidad_solicitada}</td>
+                    <td className="py-2 px-3 text-right font-mono text-slate-800">{formatCLP(d.precio_unitario)}</td>
+                    <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">{formatCLP(d.subtotal)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
 
             <div className="flex justify-between items-end pt-2">
-              <div className="max-w-xs text-[11px] text-slate-500">
-                <strong>Observaciones Sanitarias:</strong><br />
+              <div className="max-w-xs text-[11px] text-slate-600">
+                <strong className="text-slate-900">Observaciones Sanitarias:</strong><br />
                 {printPreviewOc.observaciones || 'Lotes deben ingresar con vigencia mínima 12 meses según normativa BPA / FEFO.'}
               </div>
-              <div className="w-52 bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1 text-right font-mono">
-                <div className="flex justify-between"><span>Neto:</span><span>{formatCLP(printPreviewOc.subtotal_neto)}</span></div>
-                <div className="flex justify-between"><span>IVA (19%):</span><span>{formatCLP(printPreviewOc.iva)}</span></div>
+              <div className="w-52 bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1 text-right font-mono text-slate-800">
+                <div className="flex justify-between"><span>Neto:</span><span className="font-semibold">{formatCLP(printPreviewOc.subtotal_neto)}</span></div>
+                <div className="flex justify-between"><span>IVA (19%):</span><span className="font-semibold">{formatCLP(printPreviewOc.iva)}</span></div>
                 <div className="flex justify-between font-black text-sm text-emerald-700 border-t border-slate-300 pt-1"><span>TOTAL:</span><span>{formatCLP(printPreviewOc.total)}</span></div>
               </div>
             </div>
 
             <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
-              <button type="button" onClick={() => setPrintPreviewOc(null)} className="px-4 py-2 bg-slate-100 rounded-xl font-bold cursor-pointer">Cerrar</button>
+              <button type="button" onClick={() => setPrintPreviewOc(null)} className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-900 rounded-xl font-bold cursor-pointer">Cerrar</button>
               <button type="button" onClick={() => exportOrderPDF(printPreviewOc)} className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold cursor-pointer flex items-center gap-1.5">
                 <FileText className="w-4 h-4" /> Descargar PDF Oficial
               </button>
@@ -380,15 +386,18 @@ export function AdminPurchaseOrdersView({ ordenes = [], proveedores = [], produc
                 <Printer className="w-4 h-4" /> Imprimir Plantilla
               </button>
             </div>
-          </div>
-        </div>,
-        document.body
-      )}
+              </div>
+            )}
+          </ModalBody>
+        </ModalContent>
+      </Modal>
 
-      {showProvModal && createPortal(
-        <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
-          <div className="obsidian-card rounded-3xl max-w-md w-full p-6 space-y-3 text-xs">
-            <div className="flex justify-between items-center"><h3 className="text-base font-bold text-white">Registrar Proveedor</h3><button type="button" onClick={() => setShowProvModal(false)} className="text-slate-400 cursor-pointer"><X className="w-5 h-5" /></button></div>
+      <Modal isOpen={showProvModal} onClose={() => setShowProvModal(false)} isCentered size="md" motionPreset="scale">
+        <ModalOverlay bg="blackAlpha.800" backdropFilter="blur(6px)" />
+        <ModalContent borderRadius="24px" bg="#12151E" color="white" borderWidth="1px" borderColor="whiteAlpha.200">
+          <ModalCloseButton color="slate.400" />
+          <ModalBody p={6} className="space-y-3 text-xs">
+            <h3 className="text-base font-bold text-white">Registrar Proveedor</h3>
             <form onSubmit={guardarProveedor} className="space-y-3">
               <div><label className="block font-bold text-slate-300 mb-1">RUT *</label><input type="text" required value={provForm.rut} onChange={(e) => setProvForm({ ...provForm, rut: e.target.value })} placeholder="76.123.456-0" className="w-full p-2 bg-[#181B24] border border-white/10 rounded-xl font-mono text-white" /></div>
               <div><label className="block font-bold text-slate-300 mb-1">Razón Social *</label><input type="text" required value={provForm.razon_social} onChange={(e) => setProvForm({ ...provForm, razon_social: e.target.value })} className="w-full p-2 bg-[#181B24] border border-white/10 rounded-xl text-white" /></div>
@@ -399,10 +408,9 @@ export function AdminPurchaseOrdersView({ ordenes = [], proveedores = [], produc
                 <button type="submit" className="px-4 py-2 bg-emerald-600 text-white rounded-xl font-bold cursor-pointer">Guardar</button>
               </div>
             </form>
-          </div>
-        </div>,
-        document.body
-      )}
+          </ModalBody>
+        </ModalContent>
+      </Modal>
     </div>
   );
 }

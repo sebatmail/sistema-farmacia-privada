@@ -1,7 +1,11 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
+  useToast, Tooltip, Drawer, DrawerOverlay, DrawerContent, DrawerBody, DrawerCloseButton, Stat, StatLabel, StatNumber, StatHelpText
+} from '@chakra-ui/react';
+import { motion } from 'framer-motion';
+import {
   BarChart3, GitBranch, Receipt, Layers, Pill, Boxes, Truck, Building2,
-  Users, Shield, History, Calendar, ChevronLeft, ChevronRight, Menu, X,
+  Users, Shield, History, Calendar, ChevronLeft, ChevronRight, Menu,
   ShoppingCart, LogOut, Lock
 } from 'lucide-react';
 import { apiFetch, formatCLP } from '../shared/utils';
@@ -20,7 +24,7 @@ export default function AdminApp() {
   const [sec, setSec] = useState('dashboard');
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('farmared_admin_collapsed') === '1');
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [toasts, setToasts] = useState([]);
+  const chakraToast = useToast();
 
   // Data
   const [kpiData, setKpiData] = useState({});
@@ -39,10 +43,16 @@ export default function AdminApp() {
   const [turnos, setTurnos] = useState([]);
 
   const addToast = useCallback((msg, tipo = 'info') => {
-    const id = Date.now() + Math.random();
-    setToasts(prev => [...prev, { id, msg, tipo }]);
-    setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 4000);
-  }, []);
+    const statusMap = { success: 'success', warning: 'warning', error: 'error', info: 'info' };
+    chakraToast({
+      title: msg,
+      status: statusMap[tipo] || 'info',
+      variant: 'left-accent',
+      position: 'bottom-right',
+      duration: 4000,
+      isClosable: true
+    });
+  }, [chakraToast]);
 
   const syncAll = async () => {
     const [k, p, c, l, pr, oc, cv, mv, rl, us, au, tr] = await Promise.allSettled([
@@ -230,15 +240,72 @@ export default function AdminApp() {
         </div>
       )}
 
-      {/* MOBILE BACKDROP */}
-      {mobileOpen && <div onClick={() => setMobileOpen(false)} className="fixed inset-0 bg-black/70 z-40 md:hidden" />}
+      {/* CHAKRA MOBILE DRAWER NAVIGATION (< md) */}
+      <Drawer isOpen={mobileOpen} placement="left" onClose={() => setMobileOpen(false)} size="xs">
+        <DrawerOverlay bg="blackAlpha.700" backdropFilter="blur(6px)" />
+        <DrawerContent bg="#0E1016" color="white" borderRightWidth="1px" borderColor="whiteAlpha.200">
+          <DrawerCloseButton color="slate.400" top={3} right={3} />
+          <DrawerBody p={3} display="flex" flexDirection="column" gap={4}>
+            <div className="pt-1 pb-3 border-b border-white/10">
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white font-black text-[11px]">FARMA</span>
+                <span className="font-display font-bold text-white text-sm tracking-tight">FARMARED</span>
+              </div>
+              <p className="text-[9px] text-slate-500 font-bold tracking-wider uppercase mt-0.5">SANTIAGO · EXECUTIVE SUITE</p>
+            </div>
+            <div className="flex-1 overflow-y-auto space-y-4">
+              {navGroups.map(group => (
+                <div key={group.label} className="space-y-1">
+                  <span className="text-[10px] font-bold text-slate-500 tracking-wider uppercase px-2 block mb-1">{group.label}</span>
+                  {group.items.map(item => {
+                    const Icon = item.icon;
+                    const act = sec === item.id;
+                    const allowed = hasPerm(item.perms);
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          if (!allowed) {
+                            addToast(`Acceso denegado (RBAC): el perfil ${user?.rol_nombre || user?.rol} no tiene permiso para "${item.label}".`, 'warning');
+                            return;
+                          }
+                          setSec(item.id);
+                          setMobileOpen(false);
+                        }}
+                        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                          !allowed
+                            ? 'text-slate-600 opacity-50'
+                            : act
+                              ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                              : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span className="truncate flex-1 text-left">{item.label}</span>
+                        {!allowed && <Lock className="w-3 h-3 shrink-0 text-slate-600" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+            <div className="pt-3 border-t border-white/10">
+              <a href="../index.html?tab=pos" className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-emerald-400 hover:bg-white/5">
+                <ShoppingCart className="w-4 h-4 shrink-0" />
+                <span>Terminal POS</span>
+              </a>
+            </div>
+          </DrawerBody>
+        </DrawerContent>
+      </Drawer>
 
       <div className="flex-1 flex overflow-hidden h-full">
-        {/* COLLAPSIBLE PUMP-FITNESS-STYLE OBSIDIAN SIDEBAR */}
+        {/* COLLAPSIBLE OBSIDIAN DESKTOP SIDEBAR WITH CHAKRA TOOLTIPS */}
         <aside
-          className={`bg-[#0E1016] border-r border-white/10 fixed md:static inset-y-0 left-0 z-50 flex flex-col transition-all duration-300 shrink-0 overflow-hidden ${
+          className={`bg-[#0E1016] border-r border-white/10 hidden md:flex flex-col transition-all duration-300 shrink-0 overflow-hidden ${
             collapsed ? 'w-[4.5rem]' : 'w-64'
-          } ${mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}
+          }`}
         >
           <div className="p-4 border-b border-white/10 flex items-center justify-between gap-2">
             {!collapsed && (
@@ -250,14 +317,15 @@ export default function AdminApp() {
                 <p className="text-[9px] text-slate-500 font-bold tracking-wider uppercase truncate mt-0.5">SANTIAGO · EXECUTIVE SUITE</p>
               </div>
             )}
-            <button
-              type="button"
-              onClick={toggleCollapsed}
-              title={collapsed ? 'Expandir menú' : 'Colapsar menú'}
-              className="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 flex items-center justify-center text-slate-300 cursor-pointer shrink-0 mx-auto"
-            >
-              {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-            </button>
+            <Tooltip label={collapsed ? 'Expandir menú lateral' : 'Colapsar menú lateral'} hasArrow placement="right" bg="gray.800" color="white">
+              <button
+                type="button"
+                onClick={toggleCollapsed}
+                className="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 flex items-center justify-center text-slate-300 cursor-pointer shrink-0 mx-auto"
+              >
+                {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+              </button>
+            </Tooltip>
           </div>
 
           <div className="flex-1 overflow-y-auto p-2.5 space-y-5">
@@ -269,32 +337,40 @@ export default function AdminApp() {
                   const act = sec === item.id;
                   const allowed = hasPerm(item.perms);
                   return (
-                    <button
+                    <Tooltip
                       key={item.id}
-                      type="button"
-                      title={allowed ? item.label : `${item.label} (Restringido por RBAC)`}
-                      onClick={() => {
-                        if (!allowed) {
-                          addToast(`Acceso denegado (RBAC): el perfil ${user?.rol_nombre || user?.rol} no tiene permiso para "${item.label}".`, 'warning');
-                          return;
-                        }
-                        setSec(item.id);
-                        setMobileOpen(false);
-                      }}
-                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                        collapsed ? 'justify-center px-0' : ''
-                      } ${
-                        !allowed
-                          ? 'text-slate-600 opacity-50 hover:bg-white/5'
-                          : act
-                            ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shadow-xs'
-                            : 'text-slate-400 hover:bg-white/5 hover:text-white'
-                      }`}
+                      label={allowed ? item.label : `${item.label} (Restringido RBAC)`}
+                      hasArrow
+                      placement="right"
+                      isDisabled={!collapsed && allowed}
+                      bg="gray.800"
+                      color="white"
                     >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      {!collapsed && <span className="truncate flex-1 text-left">{item.label}</span>}
-                      {!collapsed && !allowed && <Lock className="w-3 h-3 shrink-0 text-slate-600" />}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!allowed) {
+                            addToast(`Acceso denegado (RBAC): el perfil ${user?.rol_nombre || user?.rol} no tiene permiso para "${item.label}".`, 'warning');
+                            return;
+                          }
+                          setSec(item.id);
+                          setMobileOpen(false);
+                        }}
+                        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                          collapsed ? 'justify-center px-0' : ''
+                        } ${
+                          !allowed
+                            ? 'text-slate-600 opacity-50 hover:bg-white/5'
+                            : act
+                              ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shadow-xs'
+                              : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4 shrink-0" />
+                        {!collapsed && <span className="truncate flex-1 text-left">{item.label}</span>}
+                        {!collapsed && !allowed && <Lock className="w-3 h-3 shrink-0 text-slate-600" />}
+                      </button>
+                    </Tooltip>
                   );
                 })}
               </div>
@@ -302,10 +378,12 @@ export default function AdminApp() {
           </div>
 
           <div className="p-3 border-t border-white/10 space-y-2 bg-[#0B0C11]">
-            <a href="../index.html?tab=pos" className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-emerald-400 hover:bg-white/5 ${collapsed ? 'justify-center px-0' : ''}`}>
-              <ShoppingCart className="w-4 h-4 shrink-0" />
-              {!collapsed && <span>Terminal POS</span>}
-            </a>
+            <Tooltip label="Ir al Terminal POS (/)" hasArrow placement="right" isDisabled={!collapsed} bg="gray.800" color="white">
+              <a href="../index.html?tab=pos" className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-emerald-400 hover:bg-white/5 ${collapsed ? 'justify-center px-0' : ''}`}>
+                <ShoppingCart className="w-4 h-4 shrink-0" />
+                {!collapsed && <span>Terminal POS</span>}
+              </a>
+            </Tooltip>
             {!collapsed && user && (
               <div className="px-2 pt-1">
                 <p className="text-xs font-bold text-white truncate">{user.nombre}</p>
@@ -336,30 +414,38 @@ export default function AdminApp() {
           </header>
 
           <main className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl w-full mx-auto">
-            {/* GLOBAL KPI CARDS */}
+            {/* GLOBAL CHAKRA STAT KPI CARDS */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {hasPerm(['dashboard', 'reportes']) && (
-              <div onClick={() => hasPerm(['facturacion', 'dashboard', 'reportes']) && setSec('movimientos')} className="obsidian-card p-5 rounded-2xl cursor-pointer">
-                <span className="text-[11px] font-bold text-slate-400 uppercase block">Ingresos Totales</span>
-                <div className="text-2xl font-black text-emerald-400 font-mono tabular-nums mt-1">{formatCLP(k.total_ingresos)}</div>
-                <span className="text-[11px] text-slate-400">{k.total_boletas || 0} Boletas · {k.total_facturas || 0} Facturas</span>
-              </div>
+                <motion.div whileHover={{ y: -2 }} transition={{ duration: 0.15 }} onClick={() => hasPerm(['facturacion', 'dashboard', 'reportes']) && setSec('movimientos')} className="obsidian-card p-5 rounded-2xl cursor-pointer">
+                  <Stat>
+                    <StatLabel className="text-[11px] font-bold text-slate-400 uppercase">Ingresos Totales</StatLabel>
+                    <StatNumber className="text-2xl font-black text-emerald-400 font-mono tabular-nums mt-0.5">{formatCLP(k.total_ingresos)}</StatNumber>
+                    <StatHelpText className="text-[11px] text-slate-400 m-0">{k.total_boletas || 0} Boletas · {k.total_facturas || 0} Facturas</StatHelpText>
+                  </Stat>
+                </motion.div>
               )}
-              <div onClick={() => setSec('medicamentos')} className="obsidian-card p-5 rounded-2xl cursor-pointer">
-                <span className="text-[11px] font-bold text-slate-400 uppercase block">Catálogo Activo</span>
-                <div className="text-2xl font-black text-white font-mono tabular-nums mt-1">{k.total_productos || 0}</div>
-                <span className="text-[11px] text-slate-400">Vitrina: {Number(k.stock_vitrina || 0).toLocaleString('es-CL')} un.</span>
-              </div>
-              <div onClick={() => setSec('lotes')} className="obsidian-card p-5 rounded-2xl cursor-pointer">
-                <span className="text-[11px] font-bold text-slate-400 uppercase block">Bodega / Alertas FEFO</span>
-                <div className="text-2xl font-black text-amber-400 font-mono tabular-nums mt-1">{Number(k.stock_bodega || 0).toLocaleString('es-CL')} un.</div>
-                <span className="text-[11px] text-rose-400">{k.lotes_criticos_30 || 0} FEFO ≤30d · {k.productos_stock_bajo || 0} stock bajo</span>
-              </div>
-              <div onClick={() => setSec('compras')} className="obsidian-card p-5 rounded-2xl cursor-pointer">
-                <span className="text-[11px] font-bold text-slate-400 uppercase block">OC Pendientes / Recetas</span>
-                <div className="text-2xl font-black text-sky-400 font-mono tabular-nums mt-1">{k.oc_pendientes || 0} OC</div>
-                <span className="text-[11px] text-slate-400">{k.recetas_con_saldo || 0} recetas con saldo</span>
-              </div>
+              <motion.div whileHover={{ y: -2 }} transition={{ duration: 0.15 }} onClick={() => setSec('medicamentos')} className="obsidian-card p-5 rounded-2xl cursor-pointer">
+                <Stat>
+                  <StatLabel className="text-[11px] font-bold text-slate-400 uppercase">Catálogo Activo</StatLabel>
+                  <StatNumber className="text-2xl font-black text-white font-mono tabular-nums mt-0.5">{k.total_productos || 0}</StatNumber>
+                  <StatHelpText className="text-[11px] text-slate-400 m-0">Vitrina: {Number(k.stock_vitrina || 0).toLocaleString('es-CL')} un.</StatHelpText>
+                </Stat>
+              </motion.div>
+              <motion.div whileHover={{ y: -2 }} transition={{ duration: 0.15 }} onClick={() => setSec('lotes')} className="obsidian-card p-5 rounded-2xl cursor-pointer">
+                <Stat>
+                  <StatLabel className="text-[11px] font-bold text-slate-400 uppercase">Bodega / Alertas FEFO</StatLabel>
+                  <StatNumber className="text-2xl font-black text-amber-400 font-mono tabular-nums mt-0.5">{Number(k.stock_bodega || 0).toLocaleString('es-CL')} un.</StatNumber>
+                  <StatHelpText className="text-[11px] text-rose-400 m-0">{k.lotes_criticos_30 || 0} FEFO ≤30d · {k.productos_stock_bajo || 0} stock bajo</StatHelpText>
+                </Stat>
+              </motion.div>
+              <motion.div whileHover={{ y: -2 }} transition={{ duration: 0.15 }} onClick={() => setSec('compras')} className="obsidian-card p-5 rounded-2xl cursor-pointer">
+                <Stat>
+                  <StatLabel className="text-[11px] font-bold text-slate-400 uppercase">OC Pendientes / Recetas</StatLabel>
+                  <StatNumber className="text-2xl font-black text-sky-400 font-mono tabular-nums mt-0.5">{k.oc_pendientes || 0} OC</StatNumber>
+                  <StatHelpText className="text-[11px] text-slate-400 m-0">{k.recetas_con_saldo || 0} recetas con saldo</StatHelpText>
+                </Stat>
+              </motion.div>
             </div>
 
             {(() => {
@@ -390,16 +476,6 @@ export default function AdminApp() {
             {sec === 'turnos' && hasPerm(['turnos']) && <AdminSchedulesView turnos={turnos} onReload={syncAll} onToast={addToast} />}
           </main>
         </div>
-      </div>
-
-      {/* TOASTS */}
-      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none">
-        {toasts.map(t => (
-          <div key={t.id} className={`pointer-events-auto p-3.5 rounded-2xl shadow-xl border text-xs font-bold animate-slide-up ${
-            t.tipo === 'success' ? 'bg-emerald-950 text-emerald-100 border-emerald-700' :
-            t.tipo === 'warning' ? 'bg-amber-950 text-amber-100 border-amber-700' : 'bg-slate-900 text-white border-slate-700'
-          }`}>{t.msg}</div>
-        ))}
       </div>
     </div>
   );

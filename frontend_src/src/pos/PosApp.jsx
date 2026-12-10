@@ -1,7 +1,11 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
+  useToast, Tooltip, Modal, ModalOverlay, ModalContent, ModalHeader, ModalBody, ModalFooter, ModalCloseButton, Badge
+} from '@chakra-ui/react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
   ShoppingCart, FileCheck2, Boxes, ScrollText, BarChart3, Calendar, GitBranch,
-  Shield, LogOut, Lock, Clock, X
+  Shield, LogOut, Lock, Clock
 } from 'lucide-react';
 import { apiFetch } from '../shared/utils';
 import ProcessFlows from '../shared/ProcessFlows';
@@ -33,8 +37,8 @@ export default function PosApp() {
   const [clock, setClock] = useState('');
   const [activeTab, setActiveTab] = useState('pos');
   const [flashMsg, setFlashMsg] = useState('');
-  const [toasts, setToasts] = useState([]);
   const [rbacDeniedInfo, setRbacDeniedInfo] = useState(null);
+  const chakraToast = useToast();
 
   // Domain states from live MySQL APIs
   const [productos, setProductos] = useState([]);
@@ -51,12 +55,16 @@ export default function PosApp() {
   const [turnos, setTurnos] = useState([]);
 
   const addToast = useCallback((mensaje, tipo = 'info') => {
-    const id = Date.now() + Math.random();
-    setToasts(prev => [...prev, { id, mensaje, tipo }]);
-    setTimeout(() => {
-      setToasts(prev => prev.filter(t => t.id !== id));
-    }, 4200);
-  }, []);
+    const statusMap = { success: 'success', warning: 'warning', error: 'error', info: 'info' };
+    chakraToast({
+      title: mensaje,
+      status: statusMap[tipo] || 'info',
+      variant: 'left-accent',
+      position: 'bottom-right',
+      duration: 4200,
+      isClosable: true
+    });
+  }, [chakraToast]);
 
   const hasPerm = useCallback(
     (permList, targetUser = user) => {
@@ -261,12 +269,14 @@ export default function PosApp() {
             )}
 
             {hasPerm(['admin_panel']) && (
-              <a
-                href="admin/"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-black text-white rounded-xl font-bold text-xs shadow-xs"
-              >
-                <Shield className="w-3.5 h-3.5 text-emerald-400" /> Admin Suite
-              </a>
+              <Tooltip label="Abrir Consola Gerencial Obsidian (/admin)" hasArrow bg="slate.900">
+                <a
+                  href="admin/"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-black text-white rounded-xl font-bold text-xs shadow-xs transition-transform hover:-translate-y-0.5"
+                >
+                  <Shield className="w-3.5 h-3.5 text-emerald-400" /> Admin Suite
+                </a>
+              </Tooltip>
             )}
 
             <button
@@ -286,27 +296,39 @@ export default function PosApp() {
               const Icon = t.icon;
               const ok = hasPerm(t.perms);
               const isAct = activeTab === t.id;
+              const labelText = t.id === 'dashboard' && !hasPerm(['dashboard', 'reportes']) && hasPerm(['caja']) ? 'Caja Diaria & Arqueo' : t.label;
               return (
-                <button
+                <Tooltip
                   key={t.id}
-                  type="button"
-                  onClick={() => switchTab(t.id)}
-                  className={`py-2 px-2.5 rounded-xl flex items-center gap-1.5 whitespace-nowrap font-bold transition-all cursor-pointer ${
-                    isAct
-                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
-                  } ${!ok ? 'opacity-45' : ''}`}
+                  label={ok ? labelText : `Módulo restringido para ${user?.rol_nombre || 'este perfil'} (RBAC)`}
+                  hasArrow
+                  placement="bottom"
+                  isDisabled={ok}
                 >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{t.id === 'dashboard' && !hasPerm(['dashboard', 'reportes']) && hasPerm(['caja']) ? 'Caja Diaria & Arqueo' : t.label}</span>
-                  {t.id === 'recetas' && ok && Number(recetasData.resumen?.con_saldo || 0) > 0 && (
-                    <span className="bg-sky-100 text-sky-800 text-[10px] px-1.5 rounded-full font-bold">{recetasData.resumen.con_saldo}</span>
-                  )}
-                  {t.id === 'inventario' && ok && totalAlertasInv > 0 && (
-                    <span className="bg-amber-100 text-amber-800 text-[10px] px-1.5 rounded-full font-bold">{totalAlertasInv}</span>
-                  )}
-                  {!ok && <Lock className="w-3 h-3 text-slate-400" />}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => switchTab(t.id)}
+                    className={`py-2 px-2.5 rounded-xl flex items-center gap-1.5 whitespace-nowrap font-bold transition-all cursor-pointer ${
+                      isAct
+                        ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+                    } ${!ok ? 'opacity-45' : ''}`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{labelText}</span>
+                    {t.id === 'recetas' && ok && Number(recetasData.resumen?.con_saldo || 0) > 0 && (
+                      <Badge colorScheme="cyan" variant="subtle" fontSize="10px" px={1.5} rounded="full">
+                        {recetasData.resumen.con_saldo}
+                      </Badge>
+                    )}
+                    {t.id === 'inventario' && ok && totalAlertasInv > 0 && (
+                      <Badge colorScheme="orange" variant="subtle" fontSize="10px" px={1.5} rounded="full">
+                        {totalAlertasInv}
+                      </Badge>
+                    )}
+                    {!ok && <Lock className="w-3 h-3 text-slate-400" />}
+                  </button>
+                </Tooltip>
               );
             })}
           </div>
@@ -404,42 +426,38 @@ export default function PosApp() {
         )}
       </main>
 
-      {/* RBAC DENIED MODAL */}
-      {rbacDeniedInfo && (
-        <div className="fixed inset-0 bg-slate-950/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-200 space-y-4 text-xs animate-slide-up">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center"><Lock className="w-5 h-5" /></div>
-                <div>
-                  <span className="text-[10px] font-black uppercase text-rose-600 block">CONTROL DE ACCESO RBAC</span>
-                  <h3 className="text-base font-bold text-slate-900">Módulo Restringido: {rbacDeniedInfo.tab}</h3>
-                </div>
+      {/* RBAC DENIED CHAKRA MODAL */}
+      <Modal isOpen={Boolean(rbacDeniedInfo)} onClose={() => setRbacDeniedInfo(null)} isCentered motionPreset="scale" size="md">
+        <ModalOverlay bg="blackAlpha.700" backdropFilter="blur(6px)" />
+        <ModalContent borderRadius="24px" p={2} className="border border-rose-200 shadow-2xl">
+          <ModalHeader pb={1}>
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                <Lock className="w-5 h-5" />
               </div>
-              <button type="button" onClick={() => setRbacDeniedInfo(null)} className="text-slate-400 cursor-pointer"><X className="w-5 h-5" /></button>
+              <div>
+                <span className="text-[10px] font-black uppercase text-rose-600 block">CONTROL DE ACCESO RBAC</span>
+                <h3 className="text-base font-bold text-slate-900">Módulo Restringido: {rbacDeniedInfo?.tab}</h3>
+              </div>
             </div>
-            <p className="text-slate-600 bg-amber-50 border border-amber-200 p-3 rounded-xl leading-relaxed">{rbacDeniedInfo.msg}</p>
-            <div className="flex justify-end">
-              <button type="button" onClick={() => setRbacDeniedInfo(null)} className="px-4 py-2 bg-slate-900 text-white font-bold rounded-xl cursor-pointer">Entendido</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TOASTS */}
-      <div className="fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none">
-        {toasts.map(t => (
-          <div
-            key={t.id}
-            className={`pointer-events-auto px-4 py-3 rounded-2xl shadow-xl border text-white text-xs font-semibold max-w-sm animate-slide-up ${
-              t.tipo === 'success' ? 'bg-emerald-900 border-emerald-700' :
-              t.tipo === 'warning' ? 'bg-amber-900 border-amber-700' : 'bg-slate-900 border-slate-700'
-            }`}
-          >
-            {t.mensaje}
-          </div>
-        ))}
-      </div>
+          </ModalHeader>
+          <ModalCloseButton />
+          <ModalBody py={3}>
+            <p className="text-xs text-slate-700 bg-amber-50 border border-amber-200 p-3.5 rounded-xl leading-relaxed">
+              {rbacDeniedInfo?.msg}
+            </p>
+          </ModalBody>
+          <ModalFooter pt={1}>
+            <button
+              type="button"
+              onClick={() => setRbacDeniedInfo(null)}
+              className="px-5 py-2 bg-slate-900 hover:bg-black text-white font-bold rounded-xl text-xs cursor-pointer"
+            >
+              Entendido
+            </button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
 
       <footer className="bg-white border-t border-slate-200 text-slate-500 text-xs py-4 mt-auto">
         <div className="max-w-7xl mx-auto px-4 flex flex-wrap justify-between items-center gap-2">

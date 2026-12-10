@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import {
-  FileCheck2, Upload, ShieldAlert, Eye, CheckCircle2, Users, History, Plus, X, FileText, UserPlus
+  Modal, ModalOverlay, ModalContent, ModalHeader, ModalBody, ModalCloseButton,
+  Badge, Progress, Tooltip, Stat, StatLabel, StatNumber
+} from '@chakra-ui/react';
+import {
+  FileCheck2, Upload, ShieldAlert, Eye, CheckCircle2, Users, History, Plus, FileText, UserPlus
 } from 'lucide-react';
 import { apiFetch, uploadFormData, validarRutChile, formatCLP } from '../shared/utils';
 
@@ -219,11 +222,11 @@ export default function PosPrescriptionsView({
       {subTab === 'recetas' && (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-            <div className="clinical-card p-4 rounded-2xl"><span className="text-xs text-slate-500">Total Recetas</span><p className="text-2xl font-black text-slate-900 font-mono tabular-nums">{resumen.total || 0}</p></div>
-            <div className="clinical-card p-4 rounded-2xl border-emerald-200"><span className="text-xs text-emerald-700 font-semibold">Con Saldo Vigente</span><p className="text-2xl font-black text-emerald-700 font-mono tabular-nums">{resumen.con_saldo || 0}</p></div>
-            <div className="clinical-card p-4 rounded-2xl"><span className="text-xs text-slate-500">Sin Saldo (Cerradas)</span><p className="text-2xl font-black text-slate-700 font-mono tabular-nums">{resumen.sin_saldo || 0}</p></div>
-            <div className="clinical-card p-4 rounded-2xl border-amber-200"><span className="text-xs text-amber-700 font-semibold">Caducadas</span><p className="text-2xl font-black text-amber-600 font-mono tabular-nums">{resumen.caducadas || 0}</p></div>
-            <div className="clinical-card p-4 rounded-2xl border-rose-200"><span className="text-xs text-rose-700 font-semibold">Retenidas / Cheque</span><p className="text-2xl font-black text-rose-700 font-mono tabular-nums">{resumen.controladas || 0}</p></div>
+            <Stat className="clinical-card p-4 rounded-2xl"><StatLabel className="text-xs text-slate-500">Total Recetas</StatLabel><StatNumber className="text-2xl font-black text-slate-900 font-mono tabular-nums">{resumen.total || 0}</StatNumber></Stat>
+            <Stat className="clinical-card p-4 rounded-2xl border-emerald-200"><StatLabel className="text-xs text-emerald-700 font-semibold">Con Saldo Vigente</StatLabel><StatNumber className="text-2xl font-black text-emerald-700 font-mono tabular-nums">{resumen.con_saldo || 0}</StatNumber></Stat>
+            <Stat className="clinical-card p-4 rounded-2xl"><StatLabel className="text-xs text-slate-500">Sin Saldo (Cerradas)</StatLabel><StatNumber className="text-2xl font-black text-slate-700 font-mono tabular-nums">{resumen.sin_saldo || 0}</StatNumber></Stat>
+            <Stat className="clinical-card p-4 rounded-2xl border-amber-200"><StatLabel className="text-xs text-amber-700 font-semibold">Caducadas</StatLabel><StatNumber className="text-2xl font-black text-amber-600 font-mono tabular-nums">{resumen.caducadas || 0}</StatNumber></Stat>
+            <Stat className="clinical-card p-4 rounded-2xl border-rose-200"><StatLabel className="text-xs text-rose-700 font-semibold">Retenidas / Cheque</StatLabel><StatNumber className="text-2xl font-black text-rose-700 font-mono tabular-nums">{resumen.controladas || 0}</StatNumber></Stat>
           </div>
 
           <div className="clinical-card p-4 rounded-2xl flex flex-wrap items-center gap-2 text-xs">
@@ -302,17 +305,35 @@ export default function PosPrescriptionsView({
                             <span className={`font-bold ${r.tipo_receta !== 'SIMPLE' ? 'text-rose-700' : 'text-slate-700'}`}>{r.tipo_receta}</span>
                             <div className="text-[10px] text-slate-500">Vence: {r.fecha_vencimiento}</div>
                           </td>
-                          <td className={`py-3 px-4 text-center font-mono font-black tabular-nums ${Number(r.dosis_restante) > 0 ? 'text-emerald-700' : 'text-slate-400'}`}>
-                            {r.dosis_restante} / {r.dosis_autorizada}
+                          <td className="py-3 px-4 text-center">
+                            <div className={`font-mono font-black tabular-nums ${Number(r.dosis_restante) > 0 ? 'text-emerald-700' : 'text-slate-400'}`}>
+                              {r.dosis_restante} / {r.dosis_autorizada}
+                            </div>
+                            <Progress
+                              value={Math.round((Number(r.dosis_restante) / Math.max(1, Number(r.dosis_autorizada))) * 100)}
+                              size="xs"
+                              colorScheme={Number(r.dosis_restante) > 0 ? 'emerald' : 'gray'}
+                              borderRadius="full"
+                              mt={1}
+                              maxW="68px"
+                              mx="auto"
+                            />
                           </td>
                           <td className="py-3 px-4 text-center space-y-1">
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-block ${
-                              r.estado === 'ACTIVA' ? 'bg-emerald-100 text-emerald-800' :
-                              r.estado === 'DISPENSADA_PARCIAL' ? 'bg-sky-100 text-sky-800' :
-                              r.estado === 'CERRADA_SIN_SALDO' ? 'bg-slate-200 text-slate-700' : 'bg-rose-100 text-rose-800'
-                            }`}>
+                            <Badge
+                              colorScheme={
+                                r.estado === 'ACTIVA' ? 'emerald' :
+                                r.estado === 'DISPENSADA_PARCIAL' ? 'blue' :
+                                r.estado === 'CERRADA_SIN_SALDO' ? 'gray' : 'red'
+                              }
+                              variant="subtle"
+                              px={2}
+                              py={0.5}
+                              borderRadius="full"
+                              fontSize="10px"
+                            >
                               {r.estado}
-                            </span>
+                            </Badge>
                             {r.visado_por_qf_nombre ? (
                               <div className="text-[10px] text-emerald-700 font-bold">✓ Visada: {r.visado_por_qf_nombre}</div>
                             ) : necesitaVisado ? (
@@ -441,20 +462,17 @@ export default function PosPrescriptionsView({
         </div>
       )}
 
-      {/* MODAL NUEVA RECETA CON SUBIDA SEGURA REAL */}
-      {showNewModal && createPortal(
-        <div className="fixed inset-0 bg-slate-900/75 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-white rounded-3xl max-w-xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-slide-up">
-            <div className="flex justify-between items-center px-6 py-4 border-b border-slate-200 shrink-0 bg-white">
-              <div>
-                <h3 className="text-base font-bold text-slate-900">Registrar y Validar Receta Médica</h3>
-                <p className="text-xs text-slate-500">RUT Módulo 11, médico RNPI, archivo validado anti-spoofing y cifrado AES-256-GCM.</p>
-              </div>
-              <button type="button" onClick={onCloseNewModal} className="text-slate-400 hover:text-slate-700 cursor-pointer"><X className="w-5 h-5" /></button>
-            </div>
-
-            <form onSubmit={submitReceta} className="flex flex-col flex-1 min-h-0 text-xs">
-              <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
+      {/* CHAKRA MODAL NUEVA RECETA CON SUBIDA SEGURA REAL */}
+      <Modal isOpen={showNewModal} onClose={onCloseNewModal} isCentered scrollBehavior="inside" size="xl" motionPreset="slideInBottom">
+        <ModalOverlay bg="blackAlpha.700" backdropFilter="blur(6px)" />
+        <ModalContent borderRadius="24px" className="shadow-2xl border border-slate-200">
+          <ModalHeader borderBottomWidth="1px" borderColor="slate.200" pb={3}>
+            <h3 className="text-base font-bold text-slate-900">Registrar y Validar Receta Médica</h3>
+            <p className="text-xs font-normal text-slate-500">RUT Módulo 11, médico RNPI, archivo validado anti-spoofing y cifrado AES-256-GCM.</p>
+          </ModalHeader>
+          <ModalCloseButton />
+          <ModalBody py={4}>
+            <form id="rx-new-form" onSubmit={submitReceta} className="space-y-3 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Formato:</label>
@@ -538,26 +556,25 @@ export default function PosPrescriptionsView({
                 <label className="block font-bold text-slate-700 mb-1">Indicaciones / Posología (cifrado AES-256-GCM):</label>
                 <textarea rows={2} value={rxForm.indicaciones} onChange={(e) => setRxForm({ ...rxForm, indicaciones: e.target.value })} placeholder="Ej. 1 comprimido cada 12 horas por 10 días" className="w-full p-2 border border-slate-300 rounded-xl" />
               </div>
-              </div>
 
-              <div className="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end gap-2 shrink-0">
+              <div className="pt-3 border-t border-slate-200 flex justify-end gap-2">
                 <button type="button" onClick={onCloseNewModal} className="px-4 py-2 bg-white border border-slate-300 rounded-xl font-bold text-slate-700 cursor-pointer">Cancelar</button>
                 <button type="submit" className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-extrabold cursor-pointer">Guardar y Validar Receta</button>
               </div>
             </form>
-          </div>
-        </div>,
-        document.body
-      )}
+          </ModalBody>
+        </ModalContent>
+      </Modal>
 
-      {/* MODAL NUEVO PACIENTE */}
-      {showPacModal && createPortal(
-        <div className="fixed inset-0 bg-slate-900/75 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-3 text-xs animate-slide-up">
-            <div className="flex justify-between items-center">
-              <h3 className="text-base font-bold text-slate-900">Registrar Paciente (AES-256-GCM)</h3>
-              <button type="button" onClick={() => setShowPacModal(false)} className="text-slate-400 cursor-pointer"><X className="w-5 h-5" /></button>
-            </div>
+      {/* CHAKRA MODAL NUEVO PACIENTE */}
+      <Modal isOpen={showPacModal} onClose={() => setShowPacModal(false)} isCentered size="md" motionPreset="slideInBottom">
+        <ModalOverlay bg="blackAlpha.700" backdropFilter="blur(6px)" />
+        <ModalContent borderRadius="24px" p={2} className="shadow-2xl border border-slate-200">
+          <ModalHeader fontSize="md" fontWeight="bold" color="slate.900" pb={2}>
+            Registrar Paciente (AES-256-GCM)
+          </ModalHeader>
+          <ModalCloseButton />
+          <ModalBody pb={5} className="text-xs">
             <form onSubmit={guardarPaciente} className="space-y-3">
               <div><label className="block font-bold mb-1">RUT *</label><input type="text" required value={pacForm.rut} onChange={(e) => setPacForm({ ...pacForm, rut: e.target.value })} placeholder="15.321.456-7" className="w-full p-2 border rounded-xl font-mono" /></div>
               <div><label className="block font-bold mb-1">Nombre Completo *</label><input type="text" required value={pacForm.nombre} onChange={(e) => setPacForm({ ...pacForm, nombre: e.target.value })} className="w-full p-2 border rounded-xl" /></div>
@@ -590,10 +607,9 @@ export default function PosPrescriptionsView({
                 <button type="submit" className="px-4 py-2 bg-emerald-600 text-white rounded-xl font-bold cursor-pointer">Guardar Ficha</button>
               </div>
             </form>
-          </div>
-        </div>,
-        document.body
-      )}
+          </ModalBody>
+        </ModalContent>
+      </Modal>
     </div>
   );
 }

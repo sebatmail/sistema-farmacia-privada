@@ -1,5 +1,9 @@
 import React, { useState } from 'react';
-import { ShieldCheck, KeyRound, Lock, Mail, Sparkles, ArrowRight, X } from 'lucide-react';
+import {
+  Modal, ModalOverlay, ModalContent, ModalHeader, ModalBody, ModalCloseButton, Tooltip, Tag
+} from '@chakra-ui/react';
+import { motion } from 'framer-motion';
+import { ShieldCheck, KeyRound, Lock, Mail, Sparkles, ArrowRight } from 'lucide-react';
 import { apiFetch } from '../shared/utils';
 
 export default function PosLoginScreen({ flashMessage, onLoginSuccess, onToast }) {
@@ -76,7 +80,24 @@ export default function PosLoginScreen({ flashMessage, onLoginSuccess, onToast }
       className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 min-h-screen"
       style={{ background: 'radial-gradient(ellipse at 50% 15%, #0e333a 0%, #07191e 50%, #030709 100%)' }}
     >
-      <div className="bg-white rounded-3xl max-w-md w-full p-7 sm:p-9 shadow-2xl border border-slate-200/90 text-slate-800 relative animate-slide-up">
+      {/* Subtle Ambient Aura Orbs */}
+      <motion.div
+        animate={{ opacity: [0.25, 0.45, 0.25], scale: [1, 1.08, 1] }}
+        transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
+        className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-emerald-500/20 blur-3xl"
+      />
+      <motion.div
+        animate={{ opacity: [0.2, 0.35, 0.2], scale: [1, 1.1, 1] }}
+        transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
+        className="pointer-events-none absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-teal-400/15 blur-3xl"
+      />
+
+      <motion.div
+        initial={{ opacity: 0, y: 18, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+        className="bg-white/95 backdrop-blur-xl rounded-3xl max-w-md w-full p-7 sm:p-9 shadow-2xl border border-white/20 text-slate-800 relative"
+      >
         <div className="text-center mb-6">
           <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center text-2xl font-black mb-3 shadow-lg shadow-emerald-600/25">
             ✚
@@ -159,36 +180,36 @@ export default function PosLoginScreen({ flashMessage, onLoginSuccess, onToast }
             <span className="flex items-center gap-1.5">
               <KeyRound className="w-3.5 h-3.5 text-emerald-700" /> Acceso Rápido por Rol RBAC:
             </span>
-            <span className="text-[10px] font-mono text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded font-bold flex items-center gap-1">
+            <Tag size="sm" colorScheme="emerald" variant="subtle" borderRadius="full" className="font-mono font-bold flex items-center gap-1">
               <Sparkles className="w-3 h-3" /> Real bcrypt
-            </span>
+            </Tag>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
             {demoAccounts.map((acc) => (
-              <button
-                key={acc.email}
-                type="button"
-                onClick={() => handleDemoClick(acc.email)}
-                className={`px-2.5 py-2 border rounded-xl text-left font-bold cursor-pointer transition-all flex items-center justify-between gap-1.5 ${acc.cls}`}
-              >
-                <span className="text-[10.5px] leading-tight">{acc.label}</span>
-                <span className="text-[9px] opacity-75 font-mono shrink-0">{acc.tag}</span>
-              </button>
+              <Tooltip key={acc.email} label={`Ingresar como ${acc.label} (${acc.email})`} hasArrow placement="top">
+                <button
+                  type="button"
+                  onClick={() => handleDemoClick(acc.email)}
+                  className={`px-2.5 py-2 border rounded-xl text-left font-bold cursor-pointer transition-all hover:-translate-y-0.5 flex items-center justify-between gap-1.5 ${acc.cls}`}
+                >
+                  <span className="text-[10.5px] leading-tight">{acc.label}</span>
+                  <span className="text-[9px] opacity-75 font-mono shrink-0">{acc.tag}</span>
+                </button>
+              </Tooltip>
             ))}
           </div>
         </div>
-      </div>
+      </motion.div>
 
-      {/* Password Recovery Modal */}
-      {showRecover && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 text-xs">
-            <div className="flex justify-between items-center">
-              <h3 className="text-base font-bold text-slate-900">Recuperar Contraseña</h3>
-              <button type="button" onClick={() => setShowRecover(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      {/* Password Recovery Chakra Modal */}
+      <Modal isOpen={showRecover} onClose={() => setShowRecover(false)} isCentered motionPreset="slideInBottom" size="md">
+        <ModalOverlay bg="blackAlpha.700" backdropFilter="blur(6px)" />
+        <ModalContent borderRadius="24px" p={2} className="shadow-2xl border border-slate-200">
+          <ModalHeader fontSize="md" fontWeight="bold" color="slate.900" pb={2}>
+            Recuperar Contraseña
+          </ModalHeader>
+          <ModalCloseButton />
+          <ModalBody pb={5} className="text-xs space-y-3">
             {recStep === 1 ? (
               <div className="space-y-3">
                 <p className="text-slate-600">Ingrese su correo institucional para recibir un token de restablecimiento (válido 30 min).</p>
@@ -199,7 +220,7 @@ export default function PosLoginScreen({ flashMessage, onLoginSuccess, onToast }
                   placeholder="usuario@farmacia.cl"
                   className="w-full p-2.5 border border-slate-300 rounded-xl"
                 />
-                <button type="button" onClick={requestRecover} className="w-full py-2.5 bg-emerald-600 text-white font-bold rounded-xl cursor-pointer">
+                <button type="button" onClick={requestRecover} className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl cursor-pointer">
                   Enviar Instrucciones
                 </button>
               </div>
@@ -222,14 +243,14 @@ export default function PosLoginScreen({ flashMessage, onLoginSuccess, onToast }
                   placeholder="Nueva contraseña (mín. 8 caracteres)"
                   className="w-full p-2.5 border border-slate-300 rounded-xl"
                 />
-                <button type="button" onClick={resetRecover} className="w-full py-2.5 bg-emerald-600 text-white font-bold rounded-xl cursor-pointer">
+                <button type="button" onClick={resetRecover} className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl cursor-pointer">
                   Restablecer Contraseña
                 </button>
               </div>
             )}
-          </div>
-        </div>
-      )}
+          </ModalBody>
+        </ModalContent>
+      </Modal>
     </div>
   );
 }

@@ -1,5 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Switch, Kbd, Badge, Progress, Tooltip, Modal, ModalOverlay, ModalContent, ModalBody, ModalCloseButton
+} from '@chakra-ui/react';
+import { motion } from 'framer-motion';
+import {
   Search, ShieldCheck, UserPlus, Receipt, Building2, CreditCard, Banknote, Landmark,
   Plus, Minus, Trash2, CheckCircle2, AlertCircle, FileText, Users, Sparkles, Tag
 } from 'lucide-react';
@@ -436,16 +440,19 @@ export default function PosSalesView({
             {/* Tercero Autorizado Toggle (Alcance: Retira Padre) */}
             <div className="pt-2 border-t border-slate-100">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={esTercero}
+                <div className="inline-flex items-center gap-2.5 text-xs font-bold text-slate-700 select-none">
+                  <Switch
+                    id="tercero-switch"
+                    colorScheme="emerald"
+                    size="md"
+                    isChecked={esTercero}
                     onChange={(e) => setEsTercero(e.target.checked)}
-                    className="w-4 h-4 rounded text-emerald-600"
                   />
-                  <Users className="w-3.5 h-3.5 text-indigo-600" />
-                  <span>¿Retira un Tercero Autorizado? (ej. Retira Padre / Madre / Apoderado)</span>
-                </label>
+                  <label htmlFor="tercero-switch" className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <Users className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>¿Retira un Tercero Autorizado? (ej. Retira Padre / Madre / Apoderado)</span>
+                  </label>
+                </div>
                 <button
                   type="button"
                   onClick={onOpenNewRx}
@@ -524,9 +531,9 @@ export default function PosSalesView({
                   placeholder="Escanear código EAN-13 o buscar medicamento, insumo, principio activo..."
                   className="w-full text-xs sm:text-sm pl-10 pr-14 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none bg-slate-50/60"
                 />
-                <span className="absolute right-3 top-2.5 text-[10px] font-mono bg-white text-slate-500 px-2 py-0.5 rounded border border-slate-200 font-bold">
+                <Kbd className="absolute right-3 top-2.5 text-[10px] font-mono bg-white text-slate-500 border border-slate-200">
                   F2
-                </span>
+                </Kbd>
               </div>
               <div className="sm:w-56 flex items-center gap-1.5">
                 <Tag className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -576,10 +583,13 @@ export default function PosSalesView({
             ) : (
               productosFiltrados.map(p => {
                 const stockTotal = Number(p.total_vitrina || 0) + Number(p.total_bodega || 0);
+                const stockPct = Math.min(100, Math.round((Number(p.total_vitrina || 0) / Math.max(1, Number(p.stock_minimo || 15) * 2)) * 100));
                 return (
-                  <div
+                  <motion.div
                     key={p.id}
-                    className="clinical-card p-4 rounded-2xl hover:border-emerald-400 transition-all flex flex-col justify-between"
+                    whileHover={{ y: -2 }}
+                    transition={{ duration: 0.16 }}
+                    className="clinical-card p-4 rounded-2xl hover:border-emerald-400 hover:shadow-md transition-all flex flex-col justify-between"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2 mb-1">
@@ -594,54 +604,73 @@ export default function PosSalesView({
                       <p className="text-[11px] text-slate-600 mb-2">
                         Principio: <em>{p.principio_activo}</em>
                       </p>
-                      <div className="flex flex-wrap gap-1 mb-3 text-[10px] font-bold">
+                      <div className="flex flex-wrap gap-1 mb-2.5 text-[10px] font-bold">
                         {Number(p.es_controlado) === 1 ? (
-                          <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200">
+                          <Badge colorScheme="red" variant="subtle" fontSize="9.5px" px={2} py={0.5}>
                             {p.tipo_controlado === 'ESTUPEFACIENTE' ? 'Receta Cheque (ISP)' : 'Receta Retenida (ISP)'}
-                          </span>
+                          </Badge>
                         ) : Number(p.requiere_receta) === 1 ? (
-                          <span className="px-2 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200">Receta Simple</span>
+                          <Badge colorScheme="blue" variant="subtle" fontSize="9.5px" px={2} py={0.5}>
+                            Receta Simple
+                          </Badge>
                         ) : (
-                          <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">Venta Directa</span>
+                          <Badge colorScheme="emerald" variant="subtle" fontSize="9.5px" px={2} py={0.5}>
+                            Venta Directa
+                          </Badge>
                         )}
                         {p.tipo_producto === 'INSUMO' && (
-                          <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200">Insumo</span>
+                          <Badge colorScheme="purple" variant="subtle" fontSize="9.5px" px={2} py={0.5}>
+                            Insumo
+                          </Badge>
                         )}
                         {Number(p.es_cenabast) === 1 && (
-                          <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-900 border border-sky-300">
-                            🏛️ CENABAST {formatCLP(p.precio_cenabast_max || p.precio_venta)}
-                          </span>
+                          <Tooltip label="Precio máximo regulado por Ley CENABAST N° 21.198" hasArrow>
+                            <Badge colorScheme="cyan" variant="solid" fontSize="9.5px" px={2} py={0.5} cursor="help">
+                              CENABAST {formatCLP(p.precio_cenabast_max || p.precio_venta)}
+                            </Badge>
+                          </Tooltip>
                         )}
                         {p.alerta_reposicion && (
-                          <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800">Stock Bajo</span>
+                          <Badge colorScheme="orange" variant="subtle" fontSize="9.5px" px={2} py={0.5}>
+                            Stock Bajo
+                          </Badge>
                         )}
                       </div>
                     </div>
 
-                    <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between">
-                      <div>
-                        <span className="text-base font-black font-mono text-slate-900 tabular-nums">
-                          {formatCLP(p.precio_venta)}
-                        </span>
-                        <span className="text-[10px] text-slate-500 block">
-                          Vitrina: <strong className="text-emerald-700">{Number(p.total_vitrina)}</strong> · Bodega:{' '}
-                          <strong>{Number(p.total_bodega)}</strong>
-                        </span>
+                    <div className="pt-2.5 border-t border-slate-100 space-y-2">
+                      <Progress
+                        value={stockPct}
+                        size="xs"
+                        colorScheme={p.alerta_reposicion ? 'orange' : 'emerald'}
+                        borderRadius="full"
+                        bg="slate.100"
+                      />
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <span className="text-base font-black font-mono text-slate-900 tabular-nums">
+                            {formatCLP(p.precio_venta)}
+                          </span>
+                          <span className="text-[10px] text-slate-500 block">
+                            Vitrina: <strong className="text-emerald-700">{Number(p.total_vitrina)}</strong> · Bodega:{' '}
+                            <strong>{Number(p.total_bodega)}</strong>
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={stockTotal <= 0}
+                          onClick={() => agregarAlCarro(p)}
+                          className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${
+                            stockTotal <= 0
+                              ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                              : 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer shadow-xs active:scale-95'
+                          }`}
+                        >
+                          {stockTotal <= 0 ? 'Sin Stock' : '+ Agregar'}
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        disabled={stockTotal <= 0}
-                        onClick={() => agregarAlCarro(p)}
-                        className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all ${
-                          stockTotal <= 0
-                            ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                            : 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer shadow-xs'
-                        }`}
-                      >
-                        {stockTotal <= 0 ? 'Sin Stock' : '+ Agregar'}
-                      </button>
                     </div>
-                  </div>
+                  </motion.div>
                 );
               })
             )}
@@ -801,69 +830,75 @@ export default function PosSalesView({
         </div>
       </div>
 
-      {/* Modal DTE Emitido */}
-      {dteModal && (
-        <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-slide-up">
-            <div className="text-center pb-3 border-b border-dashed border-slate-300">
-              <div className="inline-block p-1.5 rounded-lg bg-emerald-50 text-emerald-700 font-extrabold text-xs mb-1">
-                R.U.T.: 76.849.201-8
-              </div>
-              <h4 className="text-sm font-black text-slate-900 uppercase">FARMACIA FARMARED CHILE SpA</h4>
-              <p className="text-[10px] text-slate-400">Alameda Lib. B. O&apos;Higgins 1245, Santiago Centro</p>
-              <div className="mt-2 py-1 px-3 bg-slate-100 rounded-md font-bold text-xs text-slate-800 inline-block font-mono">
-                {Number(dteModal.codigo_sii) === 33 ? 'FACTURA ELECTRÓNICA' : 'BOLETA ELECTRÓNICA'} N° {dteModal.folio}
-              </div>
-            </div>
-
-            <div className="py-2.5 border-b border-dashed border-slate-300 text-xs space-y-1">
-              <div className="flex justify-between"><span className="text-slate-500">Fecha/Hora:</span><span className="font-mono">{dteModal.fecha}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">Cajero:</span><span className="font-medium">{dteModal.cajero}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">Receptor:</span><span className="font-medium">{dteModal.cliente}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">RUT:</span><span className="font-mono">{dteModal.rut}</span></div>
-              {Number(dteModal.es_tercero) === 1 && dteModal.nombre_receptor_tercero && (
-                <div className="p-1.5 bg-indigo-50 rounded-lg text-indigo-900 text-[11px] font-bold">
-                  Retira {dteModal.relacion_receptor_tercero || 'Tercero'}: {dteModal.nombre_receptor_tercero} ({dteModal.rut_receptor_tercero})
+      {/* Chakra Modal DTE Emitido */}
+      <Modal isOpen={Boolean(dteModal)} onClose={() => setDteModal(null)} isCentered motionPreset="slideInBottom" size="md">
+        <ModalOverlay bg="blackAlpha.700" backdropFilter="blur(6px)" />
+        <ModalContent borderRadius="24px" p={2} className="shadow-2xl border border-slate-200">
+          <ModalCloseButton />
+          <ModalBody py={5}>
+            {dteModal && (
+              <div>
+                <div className="text-center pb-3 border-b border-dashed border-slate-300">
+                  <Badge colorScheme="emerald" variant="subtle" px={2} py={1} mb={1}>
+                    R.U.T.: 76.849.201-8
+                  </Badge>
+                  <h4 className="text-sm font-black text-slate-900 uppercase">FARMACIA FARMARED CHILE SpA</h4>
+                  <p className="text-[10px] text-slate-400">Alameda Lib. B. O&apos;Higgins 1245, Santiago Centro</p>
+                  <div className="mt-2 py-1 px-3 bg-slate-100 rounded-md font-bold text-xs text-slate-800 inline-block font-mono">
+                    {Number(dteModal.codigo_sii) === 33 ? 'FACTURA ELECTRÓNICA' : 'BOLETA ELECTRÓNICA'} N° {dteModal.folio}
+                  </div>
                 </div>
-              )}
-              <div className="flex justify-between"><span className="text-slate-500">Medio de Pago:</span><span className="font-bold text-emerald-700">{dteModal.metodo_pago}</span></div>
-            </div>
 
-            <div className="py-2.5 border-b border-dashed border-slate-300 text-xs space-y-1 max-h-36 overflow-y-auto">
-              {(dteModal.items || []).map((it, idx) => (
-                <div key={idx} className="flex justify-between text-slate-700">
-                  <span>{it.cantidad}x {it.nombre} <em className="text-slate-400">({it.lote})</em></span>
-                  <span className="font-mono tabular-nums">{formatCLP(it.subtotal)}</span>
+                <div className="py-2.5 border-b border-dashed border-slate-300 text-xs space-y-1">
+                  <div className="flex justify-between"><span className="text-slate-500">Fecha/Hora:</span><span className="font-mono">{dteModal.fecha}</span></div>
+                  <div className="flex justify-between"><span className="text-slate-500">Cajero:</span><span className="font-medium">{dteModal.cajero}</span></div>
+                  <div className="flex justify-between"><span className="text-slate-500">Receptor:</span><span className="font-medium">{dteModal.cliente}</span></div>
+                  <div className="flex justify-between"><span className="text-slate-500">RUT:</span><span className="font-mono">{dteModal.rut}</span></div>
+                  {Number(dteModal.es_tercero) === 1 && dteModal.nombre_receptor_tercero && (
+                    <div className="p-1.5 bg-indigo-50 rounded-lg text-indigo-900 text-[11px] font-bold">
+                      Retira {dteModal.relacion_receptor_tercero || 'Tercero'}: {dteModal.nombre_receptor_tercero} ({dteModal.rut_receptor_tercero})
+                    </div>
+                  )}
+                  <div className="flex justify-between"><span className="text-slate-500">Medio de Pago:</span><span className="font-bold text-emerald-700">{dteModal.metodo_pago}</span></div>
                 </div>
-              ))}
-            </div>
 
-            <div className="py-2.5 border-b border-slate-300 text-xs space-y-1">
-              <div className="flex justify-between"><span className="text-slate-500">Neto:</span><span className="font-mono">{formatCLP(dteModal.monto_neto)}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">IVA (19%):</span><span className="font-mono">{formatCLP(dteModal.monto_iva)}</span></div>
-              <div className="flex justify-between text-base font-black text-slate-900 pt-1">
-                <span>TOTAL PAGADO:</span>
-                <span className="font-mono text-emerald-700 tabular-nums">{formatCLP(dteModal.copago_total)}</span>
+                <div className="py-2.5 border-b border-dashed border-slate-300 text-xs space-y-1 max-h-36 overflow-y-auto">
+                  {(dteModal.items || []).map((it, idx) => (
+                    <div key={idx} className="flex justify-between text-slate-700">
+                      <span>{it.cantidad}x {it.nombre} <em className="text-slate-400">({it.lote})</em></span>
+                      <span className="font-mono tabular-nums">{formatCLP(it.subtotal)}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="py-2.5 border-b border-slate-300 text-xs space-y-1">
+                  <div className="flex justify-between"><span className="text-slate-500">Neto:</span><span className="font-mono">{formatCLP(dteModal.monto_neto)}</span></div>
+                  <div className="flex justify-between"><span className="text-slate-500">IVA (19%):</span><span className="font-mono">{formatCLP(dteModal.monto_iva)}</span></div>
+                  <div className="flex justify-between text-base font-black text-slate-900 pt-1">
+                    <span>TOTAL PAGADO:</span>
+                    <span className="font-mono text-emerald-700 tabular-nums">{formatCLP(dteModal.copago_total)}</span>
+                  </div>
+                </div>
+
+                <div className="py-2 text-center">
+                  <p className="text-[9px] font-mono bg-slate-100 px-2 py-1 rounded text-slate-700 break-all">
+                    TED SII SHA-256: {dteModal.timbre_ted}
+                  </p>
+                </div>
+
+                <div className="flex gap-2 text-xs pt-1">
+                  <button type="button" onClick={() => setDteModal(null)} className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl cursor-pointer">
+                    Nueva Venta
+                  </button>
+                  <button type="button" onClick={() => exportDtePDF(dteModal)} className="px-3.5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl cursor-pointer">
+                    📄 PDF
+                  </button>
+                </div>
               </div>
-            </div>
-
-            <div className="py-2 text-center">
-              <p className="text-[9px] font-mono bg-slate-100 px-2 py-1 rounded text-slate-700 break-all">
-                TED SII SHA-256: {dteModal.timbre_ted}
-              </p>
-            </div>
-
-            <div className="flex gap-2 text-xs pt-1">
-              <button type="button" onClick={() => setDteModal(null)} className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl cursor-pointer">
-                Nueva Venta
-              </button>
-              <button type="button" onClick={() => exportDtePDF(dteModal)} className="px-3.5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl cursor-pointer">
-                📄 PDF
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+            )}
+          </ModalBody>
+        </ModalContent>
+      </Modal>
     </div>
   );
 }

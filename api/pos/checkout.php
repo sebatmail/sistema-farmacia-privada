@@ -35,6 +35,7 @@ if (!in_array($metodoPago, $metodosValidos, true)) {
 $esTercero = !empty($data['es_tercero']) ? 1 : 0;
 $rutTerceroRaw = trim($data['rut_receptor_tercero'] ?? '');
 $nombreTercero = trim($data['nombre_receptor_tercero'] ?? '');
+$relacionTercero = trim($data['relacion_receptor_tercero'] ?? '');
 $telefonoTercero = trim($data['telefono_receptor'] ?? '');
 
 if (empty($items) || !is_array($items)) {
@@ -306,9 +307,9 @@ try {
             metodo_pago, paciente_id, rut_cliente, nombre_cliente,
             receptor_razon_social, receptor_giro, receptor_direccion,
             convenio_id, convenio_salud, seguro_id, seguro_nombre, receta_id,
-            es_tercero, rut_receptor_tercero, nombre_receptor_tercero, telefono_receptor,
+            es_tercero, rut_receptor_tercero, nombre_receptor_tercero, relacion_receptor_tercero, telefono_receptor,
             usuario_id, timbre_ted_hash, metadata_dte
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ");
     $stmtV->execute([
         $folioDte, $tipoDte, $codigoSii, $subtotalBruto, $descComercialPct, $descuentoComercial,
@@ -318,7 +319,7 @@ try {
         $convenioObj ? $convenioObj['id'] : null, $convenioNombre,
         $seguroObj ? $seguroObj['id'] : null, $seguroNombre,
         $recetaObj ? $recetaObj['id'] : null,
-        $esTercero, $rutTercero, $nombreTercero ?: null, $telefonoTercero ?: null,
+        $esTercero, $rutTercero, $nombreTercero ?: null, $relacionTercero ?: null, $telefonoTercero ?: null,
         $user['id'], $tedHash, $metadataDte
     ]);
     $ventaId = intval($db->lastInsertId());
@@ -443,6 +444,11 @@ try {
             'receptor_direccion' => $receptorDireccion ?: null,
             'cajero' => $user['nombre'],
             'fecha' => date('d/m/Y H:i:s'),
+            'es_tercero' => $esTercero,
+            'rut_receptor_tercero' => $rutTercero,
+            'nombre_receptor_tercero' => $nombreTercero ?: null,
+            'relacion_receptor_tercero' => $relacionTercero ?: null,
+            'telefono_receptor' => $telefonoTercero ?: null,
             'items' => $itemsBoleta
         ]
     ]);

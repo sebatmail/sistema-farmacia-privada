@@ -3,7 +3,7 @@
  * API ENDPOINT: CREAR / ACTUALIZAR PACIENTE CON VALIDACIÓN RUT Y CIFRADO AES-256-GCM
  */
 require_once __DIR__ . '/../config/security.php';
-$user = requireAnyPermission(['pos', 'recetas', 'admin_panel'], 'PACIENTES');
+$user = requireAnyPermission(['pacientes', 'recetas', 'pos'], 'PACIENTES');
 
 $data = getJsonInput();
 $id = intval($data['id'] ?? 0);

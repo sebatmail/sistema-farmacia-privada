@@ -272,6 +272,7 @@ CREATE TABLE IF NOT EXISTS `ventas` (
   `es_tercero` TINYINT(1) NOT NULL DEFAULT 0,
   `rut_receptor_tercero` VARCHAR(12) DEFAULT NULL,
   `nombre_receptor_tercero` VARCHAR(100) DEFAULT NULL,
+  `relacion_receptor_tercero` VARCHAR(50) DEFAULT NULL,
   `telefono_receptor` VARCHAR(20) DEFAULT NULL,
   `usuario_id` INT UNSIGNED NOT NULL,
   `timbre_ted_hash` VARCHAR(64) NOT NULL,
@@ -457,13 +458,13 @@ DELIMITER ;
 -- SEEDERS OFICIALES (RUTs 100% VÁLIDOS MÓDULO 11 + CLAVE: inacap2026)
 -- ====================================================================
 
--- 1. ROLES (Incluye los 4 actores internos requeridos + Bodeguero)
+-- 1. ROLES (Incluye los 4 actores internos requeridos + Bodeguero con RBAC granular)
 INSERT INTO `roles` (`id`, `codigo`, `nombre`, `descripcion`, `permisos_json`, `es_sistema`, `activo`) VALUES
-(1, 'ADMIN', 'Administrador General', 'Administración integral del sistema, usuarios, roles, compras, reportes y auditoría.', '["pos","facturacion","inventario","lotes","ordenes_compra","productos","recetas","controlados","convenios","dashboard","reportes","usuarios","roles","auditoria","turnos","admin_panel"]', 1, 1),
-(2, 'QUIMICO_FARMACEUTICO', 'Químico Farmacéutico', 'Cumplimiento normativo, visación de recetas retenidas/cheque y dirección técnica de controlados ISP.', '["pos","inventario","lotes","ordenes_compra","productos","recetas","controlados","visar_controlados","convenios","dashboard","reportes","auditoria","turnos","admin_panel"]', 1, 1),
-(3, 'TECNICO_FARMACIA', 'Técnico en Farmacia', 'Dispensación de medicamentos, gestión de recetas simples, control operativo de inventario y lotes FEFO.', '["pos","inventario","lotes","recetas","ordenes_compra","turnos"]', 1, 1),
-(4, 'VENDEDOR', 'Vendedor / Cajero POS', 'Atención comercial, generación de ventas, boletas y facturas electrónicas y aplicación de convenios.', '["pos","facturacion","recetas","turnos"]', 1, 1),
-(5, 'BODEGUERO', 'Operador de Bodega', 'Recepción de órdenes de compra, gestión de lotes FEFO y reposición de bodega a vitrina.', '["inventario","lotes","ordenes_compra","turnos"]', 1, 1);
+(1, 'ADMIN', 'Administrador General', 'Administración integral del sistema, usuarios, roles, compras, categorías, caja, reportes y auditoría.', '["pos","facturacion","caja","inventario","lotes","ordenes_compra","productos","categorias","recetas","pacientes","controlados","visar_controlados","convenios","dashboard","reportes","usuarios","roles","auditoria","turnos","admin_panel"]', 1, 1),
+(2, 'QUIMICO_FARMACEUTICO', 'Químico Farmacéutico', 'Dirección técnica sanitaria (D.S. 466/404/405), visación Q.F., libro ISP, inventario, categorías, compras, caja y auditoría (sin gestión de usuarios/roles).', '["pos","facturacion","caja","inventario","lotes","ordenes_compra","productos","categorias","recetas","pacientes","controlados","visar_controlados","convenios","dashboard","reportes","auditoria","turnos","admin_panel"]', 1, 1),
+(3, 'TECNICO_FARMACIA', 'Técnico en Farmacia', 'Dispensación clínica en mostrador, registro y control de recetas simples, pacientes, inventario dual y traslados FEFO (sin controlados ISP ni admin).', '["pos","facturacion","inventario","lotes","recetas","pacientes","turnos"]', 1, 1),
+(4, 'VENDEDOR', 'Vendedor / Cajero POS', 'Atención comercial POS, boletas y facturas SII, convenios, apertura/cierre ciego de caja diaria y consulta de pacientes (sin registro clínico de recetas ni ISP).', '["pos","facturacion","caja","pacientes","turnos"]', 1, 1),
+(5, 'BODEGUERO', 'Operador de Bodega', 'Recepción de órdenes de compra, gestión de lotes FEFO y reposición de bodega a vitrina (sin acceso a POS, caja, recetas, ISP ni datos financieros).', '["inventario","lotes","ordenes_compra","turnos","admin_panel"]', 1, 1);
 
 -- 2. USUARIOS (Contraseña bcrypt para todas las cuentas demo: inacap2026)
 INSERT INTO `usuarios` (`id`, `rut`, `nombre`, `telefono`, `email`, `password`, `rol_id`, `rol`, `activo`) VALUES
@@ -489,7 +490,7 @@ INSERT INTO `pacientes` (`id`, `rut`, `nombre`, `email`, `telefono`, `direccion`
 (2, '14.221.980-8', 'María Francisca Soto Cruz', 'msoto@correo.cl', '+56 9 9234 5678', 'Calle Huérfanos 840, Santiago', 2, 6, 1),
 (3, '11.543.891-3', 'Lucía Méndez Rojas', 'lmendez@correo.cl', '+56 9 9345 6789', 'Av. Irarrázaval 2510, Ñuñoa', 4, NULL, 1);
 
--- 5. CATEGORÍAS (Medicamentos e Insumos)
+-- 5. CATEGORÍAS (Medicamentos e Insumos - 100% Catalogación Farmacia Privada)
 INSERT INTO `categorias` (`id`, `nombre`, `tipo`, `descripcion`) VALUES
 (1, 'Analgésicos y Antipiréticos', 'MEDICAMENTO', 'Alivio de dolor y control de temperatura'),
 (2, 'Antibióticos', 'MEDICAMENTO', 'Tratamiento de infecciones bacterianas con receta simple'),
@@ -498,7 +499,9 @@ INSERT INTO `categorias` (`id`, `nombre`, `tipo`, `descripcion`) VALUES
 (5, 'Estupefacientes (D.S. 405)', 'MEDICAMENTO', 'Narcóticos Lista I bajo receta cheque ISP'),
 (6, 'Respiratorios y Antiasmáticos', 'MEDICAMENTO', 'Inhaladores y broncodilatadores'),
 (7, 'Gastrointestinales', 'MEDICAMENTO', 'Protectores gástricos y antiácidos'),
-(8, 'Insumos Médicos y Curación', 'INSUMO', 'Jeringas, gasas, termómetros, guantes y material clínico');
+(8, 'Insumos Médicos y Curación', 'INSUMO', 'Jeringas, gasas, termómetros, guantes y material clínico'),
+(9, 'Endocrinología y Diabetes', 'MEDICAMENTO', 'Control glicémico, hipoglicemiantes orales e insulina'),
+(10, 'Antihistamínicos y Alergias', 'MEDICAMENTO', 'Tratamiento de alergias respiratorias y dermatológicas OTC');
 
 -- 6. PRODUCTOS (Medicamentos + Insumos con costo, precio venta y stock mínimo)
 INSERT INTO `productos` (`id`, `codigo_isp`, `codigo_barra`, `nombre`, `tipo_producto`, `principio_activo`, `laboratorio`, `categoria_id`, `precio_costo`, `precio_venta`, `precio_cenabast_max`, `es_cenabast`, `es_controlado`, `tipo_controlado`, `requiere_receta`, `stock_minimo`, `activo`) VALUES
@@ -511,7 +514,11 @@ INSERT INTO `productos` (`id`, `codigo_isp`, `codigo_barra`, `nombre`, `tipo_pro
 (7, 'F-17890', '780000001007', 'Atorvastatina 20mg (30 Comp.)', 'MEDICAMENTO', 'Atorvastatina Cálcica', 'Genfar', 3, 2800, 4500, 4500, 1, 0, 'NINGUNO', 1, 15, 1),
 (8, 'F-16400', '780000001008', 'Omeprazol 20mg (28 Cáps.)', 'MEDICAMENTO', 'Omeprazol', 'Laboratorio Chile', 7, 2500, 5490, NULL, 0, 0, 'NINGUNO', 0, 15, 1),
 (9, 'INS-00101', '780000002001', 'Termómetro Digital Infrarrojo Clínico', 'INSUMO', 'Dispositivo Médico', 'Omron Healthcare', 8, 9500, 16990, NULL, 0, 0, 'NINGUNO', 0, 8, 1),
-(10, 'INS-00102', '780000002002', 'Pack Gasas Estériles 10x10cm (50 un.)', 'INSUMO', 'Algodón Quirúrgico', '3M Medical', 8, 3200, 6490, NULL, 0, 0, 'NINGUNO', 0, 25, 1);
+(10, 'INS-00102', '780000002002', 'Pack Gasas Estériles 10x10cm (50 un.)', 'INSUMO', 'Algodón Quirúrgico', '3M Medical', 8, 3200, 6490, NULL, 0, 0, 'NINGUNO', 0, 25, 1),
+(11, 'F-19410', '780000001009', 'Metformina 850mg (30 Comp.)', 'MEDICAMENTO', 'Metformina Clorhidrato', 'Merck', 9, 2100, 4490, 4490, 1, 0, 'NINGUNO', 1, 15, 1),
+(12, 'F-13055', '780000001010', 'Loratadina 10mg (30 Comp.)', 'MEDICAMENTO', 'Loratadina', 'Mintlab', 10, 1600, 3490, NULL, 0, 0, 'NINGUNO', 0, 18, 1),
+(13, 'INS-00103', '780000002003', 'Alcohol Gel Clínico 70° 500mL', 'INSUMO', 'Etanol 70%', 'Reutter', 8, 1800, 3990, NULL, 0, 0, 'NINGUNO', 0, 20, 1),
+(14, 'INS-00104', '780000002004', 'Guantes de Nitrilo M Libre Látex (Caja 100 un.)', 'INSUMO', 'Nitrilo Clínico', 'Medline', 8, 4500, 8990, NULL, 0, 0, 'NINGUNO', 0, 10, 1);
 
 -- 7. PROVEEDORES
 INSERT INTO `proveedores` (`id`, `rut`, `razon_social`, `giro`, `contacto_nombre`, `email`, `telefono`, `direccion`, `activo`) VALUES
@@ -544,7 +551,11 @@ INSERT INTO `lotes` (`id`, `producto_id`, `numero_lote`, `fecha_vencimiento`, `s
 (10, 7, 'LT-ATO-2027-GEN', DATE_ADD(CURDATE(), INTERVAL 290 DAY), 20, 70, 2800, NULL),
 (11, 8, 'LT-OME-2027-MED', DATE_ADD(CURDATE(), INTERVAL 360 DAY), 30, 85, 2500, NULL),
 (12, 9, 'LT-INS-TERM01', DATE_ADD(CURDATE(), INTERVAL 600 DAY), 3, 2, 9500, NULL),
-(13, 10, 'LT-INS-GASA01', DATE_ADD(CURDATE(), INTERVAL 50 DAY), 8, 6, 3200, NULL);
+(13, 10, 'LT-INS-GASA01', DATE_ADD(CURDATE(), INTERVAL 50 DAY), 8, 6, 3200, NULL),
+(14, 11, 'LT-MET-2027-CEN', DATE_ADD(CURDATE(), INTERVAL 280 DAY), 22, 60, 2100, NULL),
+(15, 12, 'LT-LOR-2027-OTC', DATE_ADD(CURDATE(), INTERVAL 310 DAY), 25, 50, 1600, NULL),
+(16, 13, 'LT-INS-ALC01', DATE_ADD(CURDATE(), INTERVAL 420 DAY), 18, 40, 1800, NULL),
+(17, 14, 'LT-INS-GUA01', DATE_ADD(CURDATE(), INTERVAL 540 DAY), 12, 24, 4500, NULL);
 
 -- 10. RECETAS MÉDICAS (Físicas y Digitales: Activas con saldo, Parciales, Sin saldo y Caducada)
 INSERT INTO `recetas` (`id`, `folio`, `formato`, `paciente_id`, `rut_paciente`, `nombre_paciente`, `rut_medico`, `nombre_medico`, `rnpi_medico`, `producto_id`, `fecha_emision`, `vigencia_dias`, `fecha_vencimiento`, `dosis_autorizada`, `dosis_restante`, `tipo_receta`, `estado`, `registrado_por`, `visado_por_qf`) VALUES

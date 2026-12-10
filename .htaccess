@@ -2,7 +2,7 @@
 Options -Indexes
 ServerSignature Off
 
-<FilesMatch "^(database\.sql|\.env|\.git|composer\.json|composer\.lock)$">
+<FilesMatch "^(database\.sql|\.env|\.git|composer\.json|composer\.lock|package\.json|package-lock\.json|vite\.config\.js)$">
     Order allow,deny
     Deny from all
 </FilesMatch>

@@ -229,6 +229,12 @@
     doc.text(`Convenio: ${dte.convenio_salud || 'PARTICULAR'}${dte.seguro_nombre ? ' + ' + dte.seguro_nombre : ''}`, 24, y);
     doc.text(`Pago: ${dte.metodo_pago || ''}`, 275, y);
     y += 14;
+    if (Number(dte.es_tercero) === 1 && dte.nombre_receptor_tercero) {
+      doc.setTextColor(3, 105, 161);
+      doc.text(`Retira Tercero (${dte.relacion_receptor_tercero || 'Autorizado'}): ${dte.nombre_receptor_tercero} | RUT: ${dte.rut_receptor_tercero || '-'} | Tel: ${dte.telefono_receptor || '-'}`, 24, y);
+      doc.setTextColor(15, 23, 42);
+      y += 14;
+    }
 
     const rows = (dte.items || []).map(it => [
       `${it.nombre}${it.lote ? ' [' + it.lote + ']' : ''}`,
@@ -271,6 +277,129 @@
     doc.save(`DTE_${dte.codigo_sii || 39}_Folio_${dte.folio}.pdf`);
   }
 
+  /**
+   * Exportar Orden de Compra con Plantilla Corporativa Oficial (PDF)
+   * Cumple Alcance: "Imprimir una orden con una plantilla determinada"
+   */
+  function exportarOrdenCompraPDF(oc) {
+    if (!global.jspdf || !global.jspdf.jsPDF || !oc) return;
+    const { jsPDF } = global.jspdf;
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'letter' });
+    const pw = doc.internal.pageSize.getWidth();
+
+    // Membrete Institucional
+    doc.setFillColor(15, 23, 42);
+    doc.rect(0, 0, pw, 86, 'F');
+    doc.setFillColor(16, 185, 129);
+    doc.rect(0, 86, pw, 4, 'F');
+
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(17);
+    doc.setFont(undefined, 'bold');
+    doc.text('FARMARED CHILE SpA', 36, 36);
+    doc.setFontSize(9);
+    doc.setFont(undefined, 'normal');
+    doc.setTextColor(203, 213, 225);
+    doc.text("RUT: 76.849.201-8  •  Alameda Lib. B. O'Higgins 1245, Santiago Centro", 36, 54);
+    doc.text('Departamento de Abastecimiento, Logística FEFO & Dirección Técnica', 36, 68);
+
+    // Recuadro Folio OC
+    doc.setDrawColor(16, 185, 129);
+    doc.setLineWidth(1.2);
+    doc.roundedRect(pw - 195, 18, 160, 54, 4, 4, 'S');
+    doc.setTextColor(52, 211, 153);
+    doc.setFontSize(9);
+    doc.setFont(undefined, 'bold');
+    doc.text('ORDEN DE COMPRA OFICIAL', pw - 115, 36, { align: 'center' });
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(13);
+    doc.text(String(oc.folio_oc || 'OC-2026'), pw - 115, 55, { align: 'center' });
+    doc.setFontSize(8);
+    doc.text(`Estado: ${oc.estado || 'EMITIDA'}`, pw - 115, 67, { align: 'center' });
+
+    // Datos Proveedor y Emisión
+    let y = 114;
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(36, y, pw - 72, 68, 4, 4, 'FD');
+
+    doc.setTextColor(15, 23, 42);
+    doc.setFontSize(9.5);
+    doc.setFont(undefined, 'bold');
+    doc.text('PROVEEDOR / LABORATORIO', 48, y + 18);
+    doc.text('CONDICIONES DE ENTREGA', 330, y + 18);
+
+    doc.setFont(undefined, 'normal');
+    doc.setFontSize(9);
+    doc.text(`Razón Social: ${oc.proveedor_nombre || '-'}`, 48, y + 34);
+    doc.text(`RUT Proveedor: ${oc.proveedor_rut || '-'}`, 48, y + 48);
+    doc.text(`Solicitante: ${oc.responsable_nombre || 'Administración'}`, 48, y + 62);
+
+    doc.text(`Fecha Emisión: ${oc.fecha_emision || '-'}`, 330, y + 34);
+    doc.text(`Entrega Esperada: ${oc.fecha_esperada || 'A convenir'}`, 330, y + 48);
+    doc.text(`Recepción: Bodega Central (Alameda #1245)`, 330, y + 62);
+
+    y += 88;
+    const rows = (oc.detalles || []).map((d, idx) => [
+      String(idx + 1),
+      d.codigo_isp || '-',
+      d.producto_nombre || '-',
+      d.tipo_producto || 'MEDICAMENTO',
+      String(d.cantidad_solicitada),
+      formatCLP(d.precio_unitario),
+      formatCLP(d.subtotal)
+    ]);
+
+    if (typeof doc.autoTable === 'function') {
+      doc.autoTable({
+        head: [['#', 'Código ISP', 'Producto / Insumo', 'Tipo', 'Cant.', 'Costo Unit.', 'Subtotal']],
+        body: rows.length ? rows : [['1', '-', 'Sin detalle registrado', '-', '0', '$0', '$0']],
+        startY: y,
+        margin: { left: 36, right: 36 },
+        styles: { fontSize: 8.5, cellPadding: 5 },
+        headStyles: { fillColor: [15, 23, 42], textColor: 255, fontStyle: 'bold' },
+        alternateRowStyles: { fillColor: [248, 250, 252] }
+      });
+      y = doc.lastAutoTable.finalY + 18;
+    }
+
+    // Observaciones y Totales
+    doc.setFontSize(9);
+    doc.setTextColor(71, 85, 105);
+    doc.text('Observaciones y Requisitos Sanitarios (ISP / FEFO):', 36, y);
+    doc.setTextColor(15, 23, 42);
+    doc.text(oc.observaciones || 'Entregar lotes con vigencia mínima >= 12 meses y certificado de análisis.', 36, y + 14, { maxWidth: 290 });
+
+    doc.setFillColor(248, 250, 252);
+    doc.roundedRect(pw - 220, y - 6, 184, 62, 4, 4, 'FD');
+    doc.setFontSize(9);
+    doc.text(`Subtotal Neto:`, pw - 208, y + 10);
+    doc.text(formatCLP(oc.subtotal_neto), pw - 46, y + 10, { align: 'right' });
+    doc.text(`IVA (19%):`, pw - 208, y + 26);
+    doc.text(formatCLP(oc.iva), pw - 46, y + 26, { align: 'right' });
+    doc.setFont(undefined, 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(5, 150, 105);
+    doc.text(`TOTAL ORDEN:`, pw - 208, y + 46);
+    doc.text(formatCLP(oc.total), pw - 46, y + 46, { align: 'right' });
+
+    // Bloque de Firmas
+    const fy = Math.max(y + 95, doc.internal.pageSize.getHeight() - 105);
+    doc.setDrawColor(148, 163, 184);
+    doc.line(56, fy, 236, fy);
+    doc.line(pw - 236, fy, pw - 56, fy);
+    doc.setFontSize(8.5);
+    doc.setTextColor(71, 85, 105);
+    doc.setFont(undefined, 'bold');
+    doc.text('Firma Dirección Técnica (Q.F.)', 146, fy + 14, { align: 'center' });
+    doc.text('Firma Administración / Abastecimiento', pw - 146, fy + 14, { align: 'center' });
+    doc.setFont(undefined, 'normal');
+    doc.setFontSize(7.5);
+    doc.text('Documento generado electrónicamente por FarmaRed Chile ERP', pw / 2, doc.internal.pageSize.getHeight() - 24, { align: 'center' });
+
+    doc.save(`${oc.folio_oc || 'Orden_Compra'}.pdf`);
+  }
+
   global.FarmaCommon = {
     escapeHtml,
     formatCLP,
@@ -280,6 +409,7 @@
     apiFetch,
     exportarReportePDF,
     exportarReporteExcel,
-    exportarDtePDF
+    exportarDtePDF,
+    exportarOrdenCompraPDF
   };
 })(window);

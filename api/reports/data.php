@@ -3,9 +3,14 @@
  * API ENDPOINT: DATOS REALES PARA EXPORTACIÓN DE REPORTES PDF Y EXCEL (RFP-12)
  */
 require_once __DIR__ . '/../config/security.php';
-$user = requirePermission('reportes', 'REPORTES');
-
 $tipo = strtolower(trim($_GET['tipo'] ?? 'ventas_sii'));
+if ($tipo === 'ordenes_compra') {
+    $user = requireAnyPermission(['reportes', 'ordenes_compra'], 'COMPRAS');
+} elseif ($tipo === 'stock_por_categoria') {
+    $user = requireAnyPermission(['reportes', 'dashboard', 'categorias', 'inventario'], 'REPORTES');
+} else {
+    $user = requirePermission('reportes', 'REPORTES');
+}
 $desde = trim($_GET['desde'] ?? '');
 $hasta = trim($_GET['hasta'] ?? '');
 
@@ -130,12 +135,14 @@ try {
             ORDER BY oc.id DESC
         ")->fetchAll();
     } elseif ($tipo === 'categoria_producto') {
-        $titulo = 'Indicadores Comerciales por Categoria y Producto';
+        $titulo = 'Indicadores Comerciales y Stock Disponible por Categoria y Producto';
         $rows = $db->query("
             SELECT c.nombre AS Categoria,
                    p.codigo_isp AS Codigo_ISP,
                    p.tipo_producto AS Tipo,
                    p.nombre AS Producto,
+                   COALESCE((SELECT SUM(CASE WHEN l.fecha_vencimiento >= CURDATE() THEN l.stock_vitrina ELSE 0 END) FROM lotes l WHERE l.producto_id = p.id), 0) AS Stock_Vitrina,
+                   COALESCE((SELECT SUM(CASE WHEN l.fecha_vencimiento >= CURDATE() THEN l.stock_bodega ELSE 0 END) FROM lotes l WHERE l.producto_id = p.id), 0) AS Stock_Bodega,
                    p.precio_costo AS Costo,
                    p.precio_venta AS Precio_Venta,
                    COALESCE(SUM(vd.cantidad), 0) AS Unidades_Vendidas,
@@ -147,6 +154,21 @@ try {
             WHERE p.activo = 1
             GROUP BY p.id
             ORDER BY Total_Vendido DESC
+        ")->fetchAll();
+    } elseif ($tipo === 'stock_por_categoria') {
+        $titulo = 'Resumen de Stock Disponible y Ventas por Categoria';
+        $rows = $db->query("
+            SELECT c.nombre AS Categoria,
+                   c.tipo AS Tipo_Categoria,
+                   COUNT(DISTINCT p.id) AS Cant_Productos,
+                   COALESCE(SUM(CASE WHEN l.fecha_vencimiento >= CURDATE() THEN l.stock_vitrina ELSE 0 END), 0) AS Stock_Vitrina,
+                   COALESCE(SUM(CASE WHEN l.fecha_vencimiento >= CURDATE() THEN l.stock_bodega ELSE 0 END), 0) AS Stock_Bodega,
+                   COALESCE(SUM(CASE WHEN l.fecha_vencimiento >= CURDATE() THEN (l.stock_vitrina + l.stock_bodega) ELSE 0 END), 0) AS Stock_Total
+            FROM categorias c
+            LEFT JOIN productos p ON p.categoria_id = c.id AND p.activo = 1
+            LEFT JOIN lotes l ON l.producto_id = p.id
+            GROUP BY c.id, c.nombre, c.tipo
+            ORDER BY Stock_Total DESC
         ")->fetchAll();
     } else {
         jsonResponse(['success' => false, 'error' => 'Tipo de reporte no soportado.'], 400);

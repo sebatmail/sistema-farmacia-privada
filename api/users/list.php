@@ -3,7 +3,7 @@
  * API ENDPOINT: LISTAR USUARIOS (RFP-01)
  */
 require_once __DIR__ . '/../config/security.php';
-requireAnyPermission(['usuarios', 'turnos', 'auditoria'], 'GESTION_USUARIOS');
+requirePermission('usuarios', 'GESTION_USUARIOS');
 
 try {
     $db = getDB();

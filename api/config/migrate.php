@@ -6,7 +6,7 @@
  * SIN borrar ni perder ningún dato existente.
  */
 
-const FARMARED_SCHEMA_VERSION = '2026_12_rfp_full_v2';
+const FARMARED_SCHEMA_VERSION = '2026_12_rfp_rbac_v5';
 
 function columnExists(PDO $db, string $table, string $column): bool {
     $stmt = $db->prepare("
@@ -142,15 +142,20 @@ function ensureSchemaMigrated(PDO $db): void {
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         ");
 
-        // 3. Semillar roles base (INSERT IGNORE preserva roles personalizados)
-        $db->exec("
-            INSERT IGNORE INTO `roles` (`id`, `codigo`, `nombre`, `descripcion`, `permisos_json`, `es_sistema`, `activo`) VALUES
-            (1, 'ADMIN', 'Administrador General', 'Administración integral del sistema, usuarios, roles, compras, reportes y auditoría.', '[\"pos\",\"facturacion\",\"inventario\",\"lotes\",\"ordenes_compra\",\"productos\",\"recetas\",\"controlados\",\"convenios\",\"dashboard\",\"reportes\",\"usuarios\",\"roles\",\"auditoria\",\"turnos\",\"admin_panel\"]', 1, 1),
-            (2, 'QUIMICO_FARMACEUTICO', 'Químico Farmacéutico', 'Cumplimiento normativo, visación de recetas retenidas/cheque y dirección técnica de controlados ISP.', '[\"pos\",\"inventario\",\"lotes\",\"ordenes_compra\",\"productos\",\"recetas\",\"controlados\",\"visar_controlados\",\"convenios\",\"dashboard\",\"reportes\",\"auditoria\",\"turnos\",\"admin_panel\"]', 1, 1),
-            (3, 'TECNICO_FARMACIA', 'Técnico en Farmacia', 'Dispensación de medicamentos, gestión de recetas simples, control operativo de inventario y lotes FEFO.', '[\"pos\",\"inventario\",\"lotes\",\"recetas\",\"ordenes_compra\",\"turnos\"]', 1, 1),
-            (4, 'VENDEDOR', 'Vendedor / Cajero POS', 'Atención comercial, generación de ventas, boletas y facturas electrónicas y aplicación de convenios.', '[\"pos\",\"facturacion\",\"recetas\",\"turnos\"]', 1, 1),
-            (5, 'BODEGUERO', 'Operador de Bodega', 'Recepción de órdenes de compra, gestión de lotes FEFO y reposición de bodega a vitrina.', '[\"inventario\",\"lotes\",\"ordenes_compra\",\"turnos\"]', 1, 1)
-        ");
+        // 3. Semillar y actualizar permisos RBAC granulares de los 5 roles de sistema
+        $systemRoles = [
+            [1, 'ADMIN', 'Administrador General', 'Administración integral del sistema, usuarios, roles, compras, categorías, caja, reportes y auditoría.', '["pos","facturacion","caja","inventario","lotes","ordenes_compra","productos","categorias","recetas","pacientes","controlados","visar_controlados","convenios","dashboard","reportes","usuarios","roles","auditoria","turnos","admin_panel"]'],
+            [2, 'QUIMICO_FARMACEUTICO', 'Químico Farmacéutico', 'Dirección técnica sanitaria (D.S. 466/404/405), visación Q.F., libro ISP, inventario, categorías, compras, caja y auditoría (sin gestión de usuarios/roles).', '["pos","facturacion","caja","inventario","lotes","ordenes_compra","productos","categorias","recetas","pacientes","controlados","visar_controlados","convenios","dashboard","reportes","auditoria","turnos","admin_panel"]'],
+            [3, 'TECNICO_FARMACIA', 'Técnico en Farmacia', 'Dispensación clínica en mostrador, registro y control de recetas simples, pacientes, inventario dual y traslados FEFO (sin controlados ISP ni admin).', '["pos","facturacion","inventario","lotes","recetas","pacientes","turnos"]'],
+            [4, 'VENDEDOR', 'Vendedor / Cajero POS', 'Atención comercial POS, boletas y facturas SII, convenios, apertura/cierre ciego de caja diaria y consulta de pacientes (sin registro clínico de recetas ni ISP).', '["pos","facturacion","caja","pacientes","turnos"]'],
+            [5, 'BODEGUERO', 'Operador de Bodega', 'Recepción de órdenes de compra, gestión de lotes FEFO y reposición de bodega a vitrina (sin acceso a POS, caja, recetas, ISP ni datos financieros).', '["inventario","lotes","ordenes_compra","turnos","admin_panel"]']
+        ];
+        $stmtInsRole = $db->prepare("INSERT IGNORE INTO `roles` (`id`, `codigo`, `nombre`, `descripcion`, `permisos_json`, `es_sistema`, `activo`) VALUES (?, ?, ?, ?, ?, 1, 1)");
+        $stmtUpdRole = $db->prepare("UPDATE `roles` SET `nombre` = ?, `descripcion` = ?, `permisos_json` = ? WHERE `codigo` = ? AND `es_sistema` = 1");
+        foreach ($systemRoles as $sr) {
+            $stmtInsRole->execute([$sr[0], $sr[1], $sr[2], $sr[3], $sr[4]]);
+            $stmtUpdRole->execute([$sr[2], $sr[3], $sr[4], $sr[1]]);
+        }
 
         // 4. Actualizar columnas de tablas preexistentes sin perder datos
         addColumnIfMissing($db, 'usuarios', 'telefono', 'VARCHAR(20) DEFAULT NULL');
@@ -200,26 +205,40 @@ function ensureSchemaMigrated(PDO $db): void {
         addColumnIfMissing($db, 'productos', 'activo', 'TINYINT(1) NOT NULL DEFAULT 1');
         $db->exec("UPDATE `productos` SET `precio_costo` = ROUND(`precio_venta` * 0.55) WHERE `precio_costo` = 0");
 
-        $db->exec("INSERT IGNORE INTO `categorias` (`nombre`, `tipo`, `descripcion`) VALUES ('Insumos Médicos y Curación', 'INSUMO', 'Jeringas, gasas, termómetros, guantes y material clínico')");
+        $db->exec("INSERT IGNORE INTO `categorias` (`nombre`, `tipo`, `descripcion`) VALUES
+            ('Insumos Médicos y Curación', 'INSUMO', 'Jeringas, gasas, termómetros, guantes y material clínico'),
+            ('Endocrinología y Diabetes', 'MEDICAMENTO', 'Control glicémico, hipoglicemiantes orales e insulina'),
+            ('Antihistamínicos y Alergias', 'MEDICAMENTO', 'Tratamiento de alergias respiratorias y dermatológicas OTC')
+        ");
         $catInsumoId = intval($db->query("SELECT id FROM categorias WHERE tipo = 'INSUMO' LIMIT 1")->fetchColumn() ?: 1);
+        $catEndoId = intval($db->query("SELECT id FROM categorias WHERE nombre LIKE 'Endocrinolog%' LIMIT 1")->fetchColumn() ?: 1);
+        $catAlergiaId = intval($db->query("SELECT id FROM categorias WHERE nombre LIKE 'Antihistam%' LIMIT 1")->fetchColumn() ?: 1);
 
         $stmtInsProd = $db->prepare("
-            INSERT IGNORE INTO `productos` (`codigo_isp`, `codigo_barra`, `nombre`, `tipo_producto`, `principio_activo`, `laboratorio`, `categoria_id`, `precio_costo`, `precio_venta`, `es_cenabast`, `es_controlado`, `tipo_controlado`, `requiere_receta`, `stock_minimo`, `activo`)
-            VALUES (?, ?, ?, 'INSUMO', ?, ?, ?, ?, ?, 0, 0, 'NINGUNO', 0, ?, 1)
+            INSERT IGNORE INTO `productos` (`codigo_isp`, `codigo_barra`, `nombre`, `tipo_producto`, `principio_activo`, `laboratorio`, `categoria_id`, `precio_costo`, `precio_venta`, `precio_cenabast_max`, `es_cenabast`, `es_controlado`, `tipo_controlado`, `requiere_receta`, `stock_minimo`, `activo`)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'NINGUNO', ?, ?, 1)
         ");
-        $stmtInsProd->execute(['INS-00101', '780000002001', 'Termómetro Digital Infrarrojo Clínico', 'Dispositivo Médico', 'Omron Healthcare', $catInsumoId, 9500, 16990, 8]);
-        $stmtInsProd->execute(['INS-00102', '780000002002', 'Pack Gasas Estériles 10x10cm (50 un.)', 'Algodón Quirúrgico', '3M Medical', $catInsumoId, 3200, 6490, 25]);
+        $stmtInsProd->execute(['INS-00101', '780000002001', 'Termómetro Digital Infrarrojo Clínico', 'INSUMO', 'Dispositivo Médico', 'Omron Healthcare', $catInsumoId, 9500, 16990, null, 0, 0, 8]);
+        $stmtInsProd->execute(['INS-00102', '780000002002', 'Pack Gasas Estériles 10x10cm (50 un.)', 'INSUMO', 'Algodón Quirúrgico', '3M Medical', $catInsumoId, 3200, 6490, null, 0, 0, 25]);
+        $stmtInsProd->execute(['INS-00103', '780000002003', 'Alcohol Gel Clínico 70° 500mL', 'INSUMO', 'Etanol 70%', 'Reutter', $catInsumoId, 1800, 3990, null, 0, 0, 20]);
+        $stmtInsProd->execute(['INS-00104', '780000002004', 'Guantes de Nitrilo M Libre Látex (Caja 100 un.)', 'INSUMO', 'Nitrilo Clínico', 'Medline', $catInsumoId, 4500, 8990, null, 0, 0, 10]);
+        $stmtInsProd->execute(['F-19410', '780000001009', 'Metformina 850mg (30 Comp.)', 'MEDICAMENTO', 'Metformina Clorhidrato', 'Merck', $catEndoId, 2100, 4490, 4490, 1, 1, 15]);
+        $stmtInsProd->execute(['F-13055', '780000001010', 'Loratadina 10mg (30 Comp.)', 'MEDICAMENTO', 'Loratadina', 'Mintlab', $catAlergiaId, 1600, 3490, null, 0, 0, 18]);
+
+        // Garantizar que todo producto activo quede debidamente catalogado
+        $db->prepare("UPDATE `productos` SET `categoria_id` = ? WHERE `categoria_id` IS NULL AND `tipo_producto` = 'INSUMO'")->execute([$catInsumoId]);
+        $db->prepare("UPDATE `productos` SET `categoria_id` = 1 WHERE `categoria_id` IS NULL")->execute();
 
         // Lotes
         addColumnIfMissing($db, 'lotes', 'precio_compra', 'INT UNSIGNED NOT NULL DEFAULT 0');
         addColumnIfMissing($db, 'lotes', 'orden_compra_id', 'INT UNSIGNED DEFAULT NULL');
 
-        // Asegurar lotes para insumos recién agregados
-        $insProds = $db->query("SELECT id, codigo_isp, precio_costo FROM productos WHERE codigo_isp IN ('INS-00101','INS-00102')")->fetchAll();
+        // Asegurar lotes para productos e insumos recién agregados
+        $insProds = $db->query("SELECT id, codigo_isp, precio_costo FROM productos WHERE codigo_isp IN ('INS-00101','INS-00102','INS-00103','INS-00104','F-19410','F-13055')")->fetchAll();
         foreach ($insProds as $ip) {
             $cntL = intval($db->query("SELECT COUNT(*) FROM lotes WHERE producto_id = " . intval($ip['id']))->fetchColumn());
             if ($cntL === 0) {
-                $db->prepare("INSERT IGNORE INTO lotes (producto_id, numero_lote, fecha_vencimiento, stock_vitrina, stock_bodega, precio_compra) VALUES (?, ?, DATE_ADD(CURDATE(), INTERVAL 400 DAY), 5, 10, ?)")
+                $db->prepare("INSERT IGNORE INTO lotes (producto_id, numero_lote, fecha_vencimiento, stock_vitrina, stock_bodega, precio_compra) VALUES (?, ?, DATE_ADD(CURDATE(), INTERVAL 360 DAY), 18, 40, ?)")
                    ->execute([$ip['id'], 'LT-' . $ip['codigo_isp'], $ip['precio_costo']]);
             }
         }
@@ -251,6 +270,7 @@ function ensureSchemaMigrated(PDO $db): void {
         addColumnIfMissing($db, 'ventas', 'seguro_nombre', 'VARCHAR(80) DEFAULT NULL');
         addColumnIfMissing($db, 'ventas', 'receta_id', 'INT UNSIGNED DEFAULT NULL');
         addColumnIfMissing($db, 'ventas', 'metadata_dte', 'TEXT DEFAULT NULL');
+        addColumnIfMissing($db, 'ventas', 'relacion_receptor_tercero', 'VARCHAR(50) DEFAULT NULL');
         try {
             $db->exec("ALTER TABLE `ventas` MODIFY COLUMN `tipo_dte` VARCHAR(30) NOT NULL DEFAULT 'BOLETA_ELECTRONICA'");
             $db->exec("ALTER TABLE `ventas` MODIFY COLUMN `metodo_pago` ENUM('EFECTIVO','TARJETA_DEBITO','TARJETA_CREDITO','TRANSFERENCIA','IMED') NOT NULL DEFAULT 'EFECTIVO'");
@@ -305,6 +325,35 @@ function ensureSchemaMigrated(PDO $db): void {
             ('REC-ACT-2026', 'DIGITAL', '12.345.678-5', 'Juan Alberto Pérez Soto', '8.765.432-K', 'Dr. Alejandro Morales Soto', '44912', 3, CURDATE(), 30, DATE_ADD(CURDATE(), INTERVAL 30 DAY), 3, 3, 'SIMPLE', 'ACTIVA', NULL),
             ('RET-ACT-2026', 'FISICA', '12.345.678-5', 'Juan Alberto Pérez Soto', '8.765.432-K', 'Dr. Alejandro Morales Soto', '44912', 4, CURDATE(), 30, DATE_ADD(CURDATE(), INTERVAL 30 DAY), 2, 2, 'RETENIDA', 'ACTIVA', {$qfId})
         ");
+
+        // Asegurar Órdenes de Compra de demostración si la tabla está vacía
+        $ocCount = intval($db->query("SELECT COUNT(*) FROM ordenes_compra")->fetchColumn());
+        if ($ocCount === 0) {
+            $admId = intval($db->query("SELECT id FROM usuarios WHERE rol = 'ADMIN' LIMIT 1")->fetchColumn() ?: 1);
+            $provId1 = intval($db->query("SELECT id FROM proveedores ORDER BY id ASC LIMIT 1")->fetchColumn() ?: 1);
+            $prodId1 = intval($db->query("SELECT id FROM productos ORDER BY id ASC LIMIT 1")->fetchColumn() ?: 1);
+            $db->prepare("
+                INSERT IGNORE INTO `ordenes_compra` (`folio_oc`, `proveedor_id`, `usuario_id`, `estado`, `fecha_emision`, `fecha_esperada`, `fecha_recepcion`, `subtotal_neto`, `iva`, `total`, `observaciones`)
+                VALUES ('OC-2026-0001', ?, ?, 'RECIBIDA', DATE_SUB(CURDATE(), INTERVAL 3 DAY), CURDATE(), NOW(), 150000, 28500, 178500, 'Reposición semanal medicamentos de alta rotación'),
+                       ('OC-2026-0002', ?, ?, 'EMITIDA', CURDATE(), DATE_ADD(CURDATE(), INTERVAL 4 DAY), NULL, 95000, 18050, 113050, 'Pedido programado por alerta de stock mínimo')
+            ")->execute([$provId1, $admId, $provId1, $admId]);
+
+            $oc1 = intval($db->query("SELECT id FROM ordenes_compra WHERE folio_oc = 'OC-2026-0001' LIMIT 1")->fetchColumn());
+            $oc2 = intval($db->query("SELECT id FROM ordenes_compra WHERE folio_oc = 'OC-2026-0002' LIMIT 1")->fetchColumn());
+            if ($oc1) {
+                $db->prepare("INSERT IGNORE INTO `orden_compra_detalles` (`orden_compra_id`, `producto_id`, `cantidad_solicitada`, `cantidad_recibida`, `precio_unitario`, `numero_lote_recibido`, `fecha_vencimiento_recibida`, `subtotal`) VALUES (?, ?, 100, 100, 1500, 'LT-OC-2026-01', DATE_ADD(CURDATE(), INTERVAL 360 DAY), 150000)")->execute([$oc1, $prodId1]);
+            }
+            if ($oc2) {
+                $db->prepare("INSERT IGNORE INTO `orden_compra_detalles` (`orden_compra_id`, `producto_id`, `cantidad_solicitada`, `cantidad_recibida`, `precio_unitario`, `subtotal`) VALUES (?, ?, 50, 0, 1900, 95000)")->execute([$oc2, $prodId1]);
+            }
+        }
+
+        // Asegurar al menos una caja diaria abierta para operaciones POS
+        $cajaAbierta = intval($db->query("SELECT COUNT(*) FROM caja_turnos WHERE estado = 'ABIERTA'")->fetchColumn());
+        if ($cajaAbierta === 0) {
+            $vendId = intval($db->query("SELECT id FROM usuarios WHERE rol = 'VENDEDOR' LIMIT 1")->fetchColumn() ?: 1);
+            $db->prepare("INSERT INTO caja_turnos (usuario_id, fondo_inicial, total_esperado, estado, fecha_apertura) VALUES (?, 50000, 50000, 'ABIERTA', NOW())")->execute([$vendId]);
+        }
 
         // 6. Intentar crear triggers append-only (opcional según privilegios de usuario MySQL en cPanel)
         $triggers = [

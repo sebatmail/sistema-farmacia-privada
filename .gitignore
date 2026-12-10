@@ -4,6 +4,10 @@
 .DS_Store
 Thumbs.db
 *.zip
+node_modules/
+frontend_src/node_modules/
+storage/recetas/*
+!storage/recetas/.htaccess
 
 # Archivos de entorno y credenciales sensibles locales
 .env

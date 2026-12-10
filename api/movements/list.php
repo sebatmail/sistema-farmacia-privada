@@ -37,10 +37,14 @@ try {
                v.monto_neto, v.monto_iva, v.copago_total, v.metodo_pago,
                v.rut_cliente, v.nombre_cliente, v.receptor_razon_social, v.receptor_giro, v.receptor_direccion,
                v.convenio_salud, v.seguro_nombre, v.timbre_ted_hash,
+               v.es_tercero, v.rut_receptor_tercero, v.nombre_receptor_tercero, v.relacion_receptor_tercero, v.telefono_receptor,
                DATE_FORMAT(v.created_at, '%d/%m/%Y %H:%i') AS fecha_hora,
                v.created_at,
                u.nombre AS cajero_nombre,
-               r.folio AS receta_folio
+               r.folio AS receta_folio,
+               (SELECT GROUP_CONCAT(CONCAT(vd.cantidad, 'x ', pr.nombre) SEPARATOR ', ')
+                FROM venta_detalles vd JOIN productos pr ON vd.producto_id = pr.id
+                WHERE vd.venta_id = v.id) AS items_resumen
         FROM ventas v
         LEFT JOIN usuarios u ON v.usuario_id = u.id
         LEFT JOIN recetas r ON v.receta_id = r.id

@@ -3,7 +3,7 @@
  * API ENDPOINT: LISTAR Y BUSCAR CLIENTES / PACIENTES (Con descifrado AES-256-GCM autorizado)
  */
 require_once __DIR__ . '/../config/security.php';
-$user = requireAnyPermission(['pos', 'recetas', 'convenios', 'admin_panel'], 'PACIENTES');
+$user = requireAnyPermission(['pos', 'recetas', 'pacientes', 'convenios', 'admin_panel'], 'PACIENTES');
 
 $q = trim($_GET['q'] ?? '');
 $rut = trim($_GET['rut'] ?? '');

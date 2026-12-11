@@ -458,13 +458,13 @@ DELIMITER ;
 -- SEEDERS OFICIALES (RUTs 100% VÁLIDOS MÓDULO 11 + CLAVE: inacap2026)
 -- ====================================================================
 
--- 1. ROLES (Incluye los 4 actores internos requeridos + Bodeguero con RBAC granular)
+-- 1. ROLES (Incluye los 4 actores internos requeridos + Bodeguero; Admin Suite exclusivo ADMIN)
 INSERT INTO `roles` (`id`, `codigo`, `nombre`, `descripcion`, `permisos_json`, `es_sistema`, `activo`) VALUES
-(1, 'ADMIN', 'Administrador General', 'Administración integral del sistema, usuarios, roles, compras, categorías, caja, reportes y auditoría.', '["pos","facturacion","caja","inventario","lotes","ordenes_compra","productos","categorias","recetas","pacientes","controlados","visar_controlados","convenios","dashboard","reportes","usuarios","roles","auditoria","turnos","admin_panel"]', 1, 1),
-(2, 'QUIMICO_FARMACEUTICO', 'Químico Farmacéutico', 'Dirección técnica sanitaria (D.S. 466/404/405), visación Q.F., libro ISP, inventario, categorías, compras, caja y auditoría (sin gestión de usuarios/roles).', '["pos","facturacion","caja","inventario","lotes","ordenes_compra","productos","categorias","recetas","pacientes","controlados","visar_controlados","convenios","dashboard","reportes","auditoria","turnos","admin_panel"]', 1, 1),
-(3, 'TECNICO_FARMACIA', 'Técnico en Farmacia', 'Dispensación clínica en mostrador, registro y control de recetas simples, pacientes, inventario dual y traslados FEFO (sin controlados ISP ni admin).', '["pos","facturacion","inventario","lotes","recetas","pacientes","turnos"]', 1, 1),
-(4, 'VENDEDOR', 'Vendedor / Cajero POS', 'Atención comercial POS, boletas y facturas SII, convenios, apertura/cierre ciego de caja diaria y consulta de pacientes (sin registro clínico de recetas ni ISP).', '["pos","facturacion","caja","pacientes","turnos"]', 1, 1),
-(5, 'BODEGUERO', 'Operador de Bodega', 'Recepción de órdenes de compra, gestión de lotes FEFO y reposición de bodega a vitrina (sin acceso a POS, caja, recetas, ISP ni datos financieros).', '["inventario","lotes","ordenes_compra","turnos","admin_panel"]', 1, 1);
+(1, 'ADMIN', 'Administrador General', 'Acceso exclusivo a Admin Suite (/admin/), usuarios, roles, convenios, categorías, compras, caja, reportes y auditoría.', '["pos","facturacion","caja","inventario","lotes","ordenes_compra","productos","categorias","recetas","pacientes","controlados","visar_controlados","convenios","dashboard","reportes","usuarios","roles","auditoria","turnos","admin_panel"]', 1, 1),
+(2, 'QUIMICO_FARMACEUTICO', 'Químico Farmacéutico', 'Dirección técnica sanitaria (D.S. 466/404/405), visación Q.F., libro ISP, inventario FEFO, recepción OC, categorías, caja y reportes en Portal Clínico.', '["pos","facturacion","caja","inventario","lotes","ordenes_compra","productos","categorias","recetas","pacientes","controlados","visar_controlados","convenios","dashboard","reportes","turnos"]', 1, 1),
+(3, 'TECNICO_FARMACIA', 'Técnico en Farmacia', 'Dispensación clínica en mostrador, registro y control de recetas simples, pacientes, inventario dual y traslados FEFO (sin controlados ISP ni Admin Suite).', '["pos","facturacion","inventario","lotes","recetas","pacientes","turnos"]', 1, 1),
+(4, 'VENDEDOR', 'Vendedor / Cajero POS', 'Atención comercial POS, boletas y facturas SII, convenios, apertura/cierre ciego de caja diaria y consulta de pacientes (sin recetas ni Admin Suite).', '["pos","facturacion","caja","pacientes","turnos"]', 1, 1),
+(5, 'BODEGUERO', 'Operador de Bodega', 'Recepción de órdenes de compra, Plantilla OC PDF, gestión de lotes FEFO y reposición de bodega a vitrina en módulo Inventario (sin Admin Suite ni POS).', '["inventario","lotes","ordenes_compra","turnos"]', 1, 1);
 
 -- 2. USUARIOS (Contraseña bcrypt para todas las cuentas demo: inacap2026)
 INSERT INTO `usuarios` (`id`, `rut`, `nombre`, `telefono`, `email`, `password`, `rol_id`, `rol`, `activo`) VALUES

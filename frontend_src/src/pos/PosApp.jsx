@@ -1,11 +1,12 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
-  useToast, Tooltip, Modal, ModalOverlay, ModalContent, ModalHeader, ModalBody, ModalFooter, ModalCloseButton, Badge
+  useToast, Tooltip, Modal, ModalOverlay, ModalContent, ModalHeader, ModalBody, ModalFooter, ModalCloseButton,
+  Badge, Avatar, Menu, MenuButton, MenuList, MenuItem, MenuDivider, Tag
 } from '@chakra-ui/react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ShoppingCart, FileCheck2, Boxes, ScrollText, BarChart3, Calendar, GitBranch,
-  Shield, LogOut, Lock, Clock
+  Shield, LogOut, Lock, Clock, ChevronDown
 } from 'lucide-react';
 import { apiFetch } from '../shared/utils';
 import ProcessFlows from '../shared/ProcessFlows';
@@ -48,6 +49,7 @@ export default function PosApp() {
   const [rxFilters, setRxFilters] = useState({ saldo: 'TODAS', tipo: 'TODOS', rut: '' });
   const [showNewRxModal, setShowNewRxModal] = useState(false);
   const [invData, setInvData] = useState({ data: [], alertas_reposicion: [], resumen: {} });
+  const [ordenesCompra, setOrdenesCompra] = useState([]);
   const [ispData, setIspData] = useState({ data: [], integridad_cadena: true });
   const [ispTipo, setIspTipo] = useState('TODOS');
   const [dashboardData, setDashboardData] = useState({});
@@ -106,6 +108,13 @@ export default function PosApp() {
     } catch (e) {}
   };
 
+  const loadOrdenesCompra = async () => {
+    try {
+      const json = await apiFetch('api/purchase_orders/list.php');
+      setOrdenesCompra(json.data || []);
+    } catch (e) {}
+  };
+
   const loadControlados = useCallback(async (t = ispTipo) => {
     try {
       const json = await apiFetch(`api/controlled/list.php?tipo=${encodeURIComponent(t)}`);
@@ -133,6 +142,7 @@ export default function PosApp() {
     if (hasPerm(['dashboard', 'reportes', 'inventario', 'lotes', 'pos', 'caja'], targetUser)) tasks.push(loadDashboardAndCash());
     if (hasPerm(['recetas', 'pos', 'visar_controlados'], targetUser)) tasks.push(loadRecetas());
     if (hasPerm(['inventario', 'lotes'], targetUser)) tasks.push(loadInventario());
+    if (hasPerm(['ordenes_compra'], targetUser)) tasks.push(loadOrdenesCompra());
     if (hasPerm(['controlados', 'visar_controlados'], targetUser)) tasks.push(loadControlados());
     await Promise.allSettled(tasks);
   };
@@ -258,18 +268,51 @@ export default function PosApp() {
             </div>
 
             {user && (
-              <div className="flex items-center gap-2 px-3 py-1 bg-slate-50 border border-slate-300 rounded-xl">
-                <div>
-                  <span className="font-extrabold text-slate-900 block leading-tight">{user.nombre}</span>
-                  <span className="px-1.5 py-0.2 rounded text-[9px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200 inline-block">
-                    {user.rol_nombre || user.rol}
-                  </span>
-                </div>
-              </div>
+              <Menu placement="bottom-end">
+                <MenuButton
+                  as="button"
+                  type="button"
+                  className="flex items-center gap-2 px-2.5 py-1 bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-xl transition-all cursor-pointer"
+                >
+                  <div className="flex items-center gap-2 text-left">
+                    <Avatar name={user.nombre} size="xs" bg="emerald.600" color="white" fontWeight="bold" />
+                    <div>
+                      <span className="font-extrabold text-slate-900 block leading-tight text-xs">{user.nombre}</span>
+                      <Tag size="sm" colorScheme={user.rol === 'ADMIN' ? 'purple' : 'emerald'} variant="subtle" fontSize="9px" px={1.5} py={0}>
+                        {user.rol_nombre || user.rol}
+                      </Tag>
+                    </div>
+                    <ChevronDown className="w-3.5 h-3.5 text-slate-400 ml-0.5" />
+                  </div>
+                </MenuButton>
+                <MenuList borderRadius="16px" boxShadow="xl" borderColor="slate.200" fontSize="xs" py={1.5} zIndex={60}>
+                  <div className="px-3 py-1.5 border-b border-slate-100 mb-1">
+                    <p className="font-bold text-slate-900">{user.email}</p>
+                    <p className="text-[10px] text-slate-500 font-mono">
+                      Permisos RBAC activos: {user.rol === 'ADMIN' ? '20/20 (Total)' : `${(user.permisos || []).length}/20`}
+                    </p>
+                  </div>
+                  <MenuItem onClick={() => switchTab('procesos')} fontWeight="semibold">
+                    Flujo de Procesos BPMN
+                  </MenuItem>
+                  <MenuItem onClick={() => switchTab('turnos_pos')} fontWeight="semibold">
+                    Mis Horarios & Turnos
+                  </MenuItem>
+                  {user.rol === 'ADMIN' && (
+                    <MenuItem as="a" href="admin/" fontWeight="bold" color="emerald.700">
+                      Abrir Admin Suite (/admin)
+                    </MenuItem>
+                  )}
+                  <MenuDivider />
+                  <MenuItem onClick={logout} color="red.600" fontWeight="bold">
+                    Cerrar Sesión Segura
+                  </MenuItem>
+                </MenuList>
+              </Menu>
             )}
 
-            {hasPerm(['admin_panel']) && (
-              <Tooltip label="Abrir Consola Gerencial Obsidian (/admin)" hasArrow bg="slate.900">
+            {user?.rol === 'ADMIN' && (
+              <Tooltip label="Consola Gerencial Exclusiva del Administrador (/admin)" hasArrow bg="gray.800">
                 <a
                   href="admin/"
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-black text-white rounded-xl font-bold text-xs shadow-xs transition-transform hover:-translate-y-0.5"
@@ -378,8 +421,12 @@ export default function PosApp() {
             lotes={invData.data}
             alertas={invData.alertas_reposicion}
             resumen={invData.resumen}
+            ordenesCompra={ordenesCompra}
+            canReceiveOrders={hasPerm(['ordenes_compra'])}
             onReload={async () => {
-              await Promise.allSettled([loadInventario(), loadProducts()]);
+              const jobs = [loadInventario(), loadProducts()];
+              if (hasPerm(['ordenes_compra'])) jobs.push(loadOrdenesCompra());
+              await Promise.allSettled(jobs);
             }}
             onToast={addToast}
           />
@@ -414,8 +461,18 @@ export default function PosApp() {
             onNavigate={(target) => {
               if (TAB_DEFS.some(t => t.id === target)) switchTab(target);
               else if (target === 'movimientos') switchTab('recetas');
-              else if (['compras', 'lotes', 'categorias', 'usuarios', 'roles', 'auditoria'].includes(target)) {
-                window.location.href = `admin/?sec=${target}`;
+              else if (target === 'compras' || target === 'lotes') {
+                if (hasPerm(['inventario', 'lotes', 'ordenes_compra'])) switchTab('inventario');
+                else if (user?.rol === 'ADMIN') window.location.href = `admin/?sec=${target}`;
+                else switchTab('inventario');
+              } else if (['categorias', 'usuarios', 'roles', 'auditoria'].includes(target)) {
+                if (user?.rol === 'ADMIN') window.location.href = `admin/?sec=${target}`;
+                else if (target === 'categorias' && hasPerm(['dashboard', 'reportes'])) switchTab('dashboard');
+                else setRbacDeniedInfo({
+                  tab: 'Admin Suite',
+                  rol: user?.rol_nombre,
+                  msg: 'Este módulo de gobernanza es exclusivo del perfil Administrador General (/admin).'
+                });
               } else if (target === 'caja') switchTab('dashboard');
             }}
           />

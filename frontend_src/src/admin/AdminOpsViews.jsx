@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Modal, ModalOverlay, ModalContent, ModalBody, ModalCloseButton
+  Modal, ModalOverlay, ModalContent, ModalHeader, ModalBody, ModalCloseButton, Badge
 } from '@chakra-ui/react';
 import { Printer, Plus, CheckCircle2, FileText, Truck, Building2, Receipt, AlertTriangle } from 'lucide-react';
 import { apiFetch, formatCLP, validarRutChile, exportPDF, exportExcel, exportOrderPDF } from '../shared/utils';
@@ -473,30 +473,33 @@ export function AdminAgreementsView({ convenios = [], onReload, onToast }) {
         </div>
       </div>
 
-      {modalOpen && (
-        <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
-          <div className="obsidian-card rounded-3xl max-w-md w-full p-6 space-y-3 text-xs">
-            <div className="flex justify-between items-center"><h3 className="text-base font-bold text-white">{form.id ? 'Editar Convenio' : 'Nuevo Convenio'}</h3><button type="button" onClick={() => setModalOpen(false)} className="text-slate-400 cursor-pointer"><X className="w-5 h-5" /></button></div>
+      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} isCentered size="md" motionPreset="scale">
+        <ModalOverlay bg="blackAlpha.800" backdropFilter="blur(8px)" />
+        <ModalContent borderRadius="24px" bg="#12151E" color="white" borderWidth="1px" borderColor="whiteAlpha.200">
+          <ModalHeader fontSize="md" fontWeight="bold" pb={2} borderBottomWidth="1px" borderColor="whiteAlpha.100">
+            {form.id ? 'Editar Convenio / Seguro' : 'Nuevo Convenio / Seguro'}
+          </ModalHeader>
+          <ModalCloseButton color="slate.400" />
+          <ModalBody py={5} className="text-xs">
             <form onSubmit={save} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
-                <div><label className="block font-bold text-slate-300 mb-1">Código *</label><input type="text" required value={form.codigo} onChange={(e) => setForm({ ...form, codigo: e.target.value })} className="w-full p-2 bg-[#181B24] border border-white/10 rounded-xl font-mono text-white" /></div>
-                <div><label className="block font-bold text-slate-300 mb-1">Tipo *</label><select value={form.tipo} onChange={(e) => setForm({ ...form, tipo: e.target.value })} className="w-full p-2 bg-[#181B24] border border-white/10 rounded-xl text-white"><option value="ISAPRE">Isapre</option><option value="SEGURO_COMPLEMENTARIO">Seguro Complementario</option><option value="FONASA">Fonasa</option><option value="CONVENIO_COMERCIAL">Convenio Comercial</option></select></div>
+                <div><label className="block font-bold text-slate-300 mb-1">Código *</label><input type="text" required value={form.codigo} onChange={(e) => setForm({ ...form, codigo: e.target.value })} placeholder="ISAPRE-NUEVA" className="w-full p-2.5 bg-[#181B24] border border-white/10 rounded-xl font-mono text-white outline-none focus:ring-2 focus:ring-emerald-500" /></div>
+                <div><label className="block font-bold text-slate-300 mb-1">Tipo *</label><select value={form.tipo} onChange={(e) => setForm({ ...form, tipo: e.target.value })} className="w-full p-2.5 bg-[#181B24] border border-white/10 rounded-xl text-white outline-none"><option value="ISAPRE">Isapre</option><option value="SEGURO_COMPLEMENTARIO">Seguro Complementario</option><option value="FONASA">Fonasa</option><option value="CONVENIO_COMERCIAL">Convenio Comercial</option></select></div>
               </div>
-              <div><label className="block font-bold text-slate-300 mb-1">Nombre *</label><input type="text" required value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} className="w-full p-2 bg-[#181B24] border border-white/10 rounded-xl text-white" /></div>
+              <div><label className="block font-bold text-slate-300 mb-1">Nombre *</label><input type="text" required value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} placeholder="Ej. Isapre Nueva Masvida" className="w-full p-2.5 bg-[#181B24] border border-white/10 rounded-xl text-white outline-none focus:ring-2 focus:ring-emerald-500" /></div>
               <div className="grid grid-cols-2 gap-3">
-                <div><label className="block font-bold text-slate-300 mb-1">% Desc. *</label><input type="number" step="0.5" min="0" max="90" value={form.porcentaje_descuento} onChange={(e) => setForm({ ...form, porcentaje_descuento: e.target.value })} className="w-full p-2 bg-[#181B24] border border-white/10 rounded-xl font-mono text-white" /></div>
-                <div><label className="block font-bold text-slate-300 mb-1">Tope ($)</label><input type="number" min="0" value={form.tope_monto} onChange={(e) => setForm({ ...form, tope_monto: e.target.value })} className="w-full p-2 bg-[#181B24] border border-white/10 rounded-xl font-mono text-white" /></div>
+                <div><label className="block font-bold text-slate-300 mb-1">% Desc. *</label><input type="number" step="0.5" min="0" max="90" value={form.porcentaje_descuento} onChange={(e) => setForm({ ...form, porcentaje_descuento: e.target.value })} className="w-full p-2.5 bg-[#181B24] border border-white/10 rounded-xl font-mono text-white outline-none" /></div>
+                <div><label className="block font-bold text-slate-300 mb-1">Tope ($)</label><input type="number" min="0" value={form.tope_monto} onChange={(e) => setForm({ ...form, tope_monto: e.target.value })} placeholder="Opcional" className="w-full p-2.5 bg-[#181B24] border border-white/10 rounded-xl font-mono text-white outline-none" /></div>
               </div>
-              <div><label className="block font-bold text-slate-300 mb-1">Detalle</label><input type="text" value={form.cobertura_detalle} onChange={(e) => setForm({ ...form, cobertura_detalle: e.target.value })} className="w-full p-2 bg-[#181B24] border border-white/10 rounded-xl text-white" /></div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 bg-white/10 text-slate-300 rounded-xl font-bold cursor-pointer">Cancelar</button>
-                <button type="submit" className="px-4 py-2 bg-emerald-600 text-white rounded-xl font-bold cursor-pointer">Guardar</button>
+              <div><label className="block font-bold text-slate-300 mb-1">Detalle de Cobertura</label><input type="text" value={form.cobertura_detalle} onChange={(e) => setForm({ ...form, cobertura_detalle: e.target.value })} placeholder="Descripción de bonificación en farmacia..." className="w-full p-2.5 bg-[#181B24] border border-white/10 rounded-xl text-white outline-none" /></div>
+              <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
+                <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 bg-white/10 hover:bg-white/15 text-slate-300 rounded-xl font-bold cursor-pointer">Cancelar</button>
+                <button type="submit" className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold cursor-pointer">Guardar Convenio</button>
               </div>
             </form>
-          </div>
-        </div>,
-        document.body
-      )}
+          </ModalBody>
+        </ModalContent>
+      </Modal>
     </div>
   );
 }

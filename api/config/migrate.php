@@ -6,7 +6,7 @@
  * SIN borrar ni perder ningún dato existente.
  */
 
-const FARMARED_SCHEMA_VERSION = '2026_12_rfp_rbac_v5';
+const FARMARED_SCHEMA_VERSION = '2026_12_rfp_rbac_v6';
 
 function columnExists(PDO $db, string $table, string $column): bool {
     $stmt = $db->prepare("
@@ -142,13 +142,13 @@ function ensureSchemaMigrated(PDO $db): void {
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         ");
 
-        // 3. Semillar y actualizar permisos RBAC granulares de los 5 roles de sistema
+        // 3. Semillar y actualizar permisos RBAC granulares de los 5 roles de sistema (Admin Suite exclusivo ADMIN)
         $systemRoles = [
-            [1, 'ADMIN', 'Administrador General', 'Administración integral del sistema, usuarios, roles, compras, categorías, caja, reportes y auditoría.', '["pos","facturacion","caja","inventario","lotes","ordenes_compra","productos","categorias","recetas","pacientes","controlados","visar_controlados","convenios","dashboard","reportes","usuarios","roles","auditoria","turnos","admin_panel"]'],
-            [2, 'QUIMICO_FARMACEUTICO', 'Químico Farmacéutico', 'Dirección técnica sanitaria (D.S. 466/404/405), visación Q.F., libro ISP, inventario, categorías, compras, caja y auditoría (sin gestión de usuarios/roles).', '["pos","facturacion","caja","inventario","lotes","ordenes_compra","productos","categorias","recetas","pacientes","controlados","visar_controlados","convenios","dashboard","reportes","auditoria","turnos","admin_panel"]'],
-            [3, 'TECNICO_FARMACIA', 'Técnico en Farmacia', 'Dispensación clínica en mostrador, registro y control de recetas simples, pacientes, inventario dual y traslados FEFO (sin controlados ISP ni admin).', '["pos","facturacion","inventario","lotes","recetas","pacientes","turnos"]'],
-            [4, 'VENDEDOR', 'Vendedor / Cajero POS', 'Atención comercial POS, boletas y facturas SII, convenios, apertura/cierre ciego de caja diaria y consulta de pacientes (sin registro clínico de recetas ni ISP).', '["pos","facturacion","caja","pacientes","turnos"]'],
-            [5, 'BODEGUERO', 'Operador de Bodega', 'Recepción de órdenes de compra, gestión de lotes FEFO y reposición de bodega a vitrina (sin acceso a POS, caja, recetas, ISP ni datos financieros).', '["inventario","lotes","ordenes_compra","turnos","admin_panel"]']
+            [1, 'ADMIN', 'Administrador General', 'Acceso exclusivo a Admin Suite (/admin/), usuarios, roles, convenios, categorías, compras, caja, reportes y auditoría.', '["pos","facturacion","caja","inventario","lotes","ordenes_compra","productos","categorias","recetas","pacientes","controlados","visar_controlados","convenios","dashboard","reportes","usuarios","roles","auditoria","turnos","admin_panel"]'],
+            [2, 'QUIMICO_FARMACEUTICO', 'Químico Farmacéutico', 'Dirección técnica sanitaria (D.S. 466/404/405), visación Q.F., libro ISP, inventario FEFO, recepción OC, categorías, caja y reportes en Portal Clínico.', '["pos","facturacion","caja","inventario","lotes","ordenes_compra","productos","categorias","recetas","pacientes","controlados","visar_controlados","convenios","dashboard","reportes","turnos"]'],
+            [3, 'TECNICO_FARMACIA', 'Técnico en Farmacia', 'Dispensación clínica en mostrador, registro y control de recetas simples, pacientes, inventario dual y traslados FEFO (sin controlados ISP ni Admin Suite).', '["pos","facturacion","inventario","lotes","recetas","pacientes","turnos"]'],
+            [4, 'VENDEDOR', 'Vendedor / Cajero POS', 'Atención comercial POS, boletas y facturas SII, convenios, apertura/cierre ciego de caja diaria y consulta de pacientes (sin recetas ni Admin Suite).', '["pos","facturacion","caja","pacientes","turnos"]'],
+            [5, 'BODEGUERO', 'Operador de Bodega', 'Recepción de órdenes de compra, Plantilla OC PDF, gestión de lotes FEFO y reposición de bodega a vitrina en módulo Inventario (sin Admin Suite ni POS).', '["inventario","lotes","ordenes_compra","turnos"]']
         ];
         $stmtInsRole = $db->prepare("INSERT IGNORE INTO `roles` (`id`, `codigo`, `nombre`, `descripcion`, `permisos_json`, `es_sistema`, `activo`) VALUES (?, ?, ?, ?, ?, 1, 1)");
         $stmtUpdRole = $db->prepare("UPDATE `roles` SET `nombre` = ?, `descripcion` = ?, `permisos_json` = ? WHERE `codigo` = ? AND `es_sistema` = 1");

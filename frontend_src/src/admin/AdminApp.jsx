@@ -1,12 +1,13 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
-  useToast, Tooltip, Drawer, DrawerOverlay, DrawerContent, DrawerBody, DrawerCloseButton, Stat, StatLabel, StatNumber, StatHelpText
+  useToast, Tooltip, Drawer, DrawerOverlay, DrawerContent, DrawerBody, DrawerCloseButton,
+  Stat, StatLabel, StatNumber, StatHelpText, Avatar, Menu, MenuButton, MenuList, MenuItem, MenuDivider, Tag
 } from '@chakra-ui/react';
 import { motion } from 'framer-motion';
 import {
   BarChart3, GitBranch, Receipt, Layers, Pill, Boxes, Truck, Building2,
-  Users, Shield, History, Calendar, ChevronLeft, ChevronRight, Menu,
-  ShoppingCart, LogOut, Lock
+  Users, Shield, History, Calendar, ChevronLeft, ChevronRight, Menu as MenuIcon,
+  ShoppingCart, LogOut, Lock, ChevronDown
 } from 'lucide-react';
 import { apiFetch, formatCLP } from '../shared/utils';
 import ProcessFlows from '../shared/ProcessFlows';
@@ -92,13 +93,12 @@ export default function AdminApp() {
       try {
         const me = await apiFetch('../api/auth/me.php');
         if (me.authenticated && me.user) {
-          const perms = me.user.permisos || [];
-          if (me.user.rol === 'ADMIN' || perms.includes('admin_panel')) {
+          if (me.user.rol === 'ADMIN') {
             setUser(me.user);
             setSec(resolveInitialSec(me.user, urlSec));
             await syncAll();
           } else {
-            setLoginError('Su rol actual no tiene permiso para acceder a la Suite Administrativa.');
+            setLoginError(`Acceso exclusivo del Administrador General. El perfil ${me.user.rol_nombre} opera desde el Portal Clínico POS.`);
           }
         }
       } catch (e) {}
@@ -126,9 +126,8 @@ export default function AdminApp() {
     setLoginLoading(true);
     try {
       const json = await apiFetch('../api/auth/login.php', { method: 'POST', body: { email, password: pass } });
-      const perms = json.user.permisos || [];
-      if (json.user.rol !== 'ADMIN' && !perms.includes('admin_panel')) {
-        setLoginError(`Acceso denegado: el perfil ${json.user.rol_nombre} no tiene acceso a /admin.`);
+      if (json.user.rol !== 'ADMIN') {
+        setLoginError(`Acceso exclusivo del Administrador General. El perfil ${json.user.rol_nombre} no tiene acceso a /admin.`);
         return;
       }
       setUser(json.user);
@@ -211,10 +210,10 @@ export default function AdminApp() {
           <div className="obsidian-card rounded-3xl max-w-md w-full p-7 space-y-5 animate-slide-up">
             <div className="text-center space-y-2">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 rounded-full text-[10px] font-black uppercase">
-                <Lock className="w-3 h-3" /> FARMARED ADMIN · RBAC SERVIDOR
+                <Lock className="w-3 h-3" /> FARMARED ADMIN · EXCLUSIVO ADMINISTRADOR
               </div>
               <h2 className="text-2xl font-bold text-white">Suite Administrativa Ejecutiva</h2>
-              <p className="text-xs text-slate-400">Acceso exclusivo Administrador y Químico Farmacéutico (PHP + bcrypt).</p>
+              <p className="text-xs text-slate-400">Acceso restringido al Administrador General (PHP + bcrypt + RBAC).</p>
             </div>
             <form onSubmit={(e) => { e.preventDefault(); autenticarAdmin(); }} className="space-y-4 text-xs">
               <div>
@@ -397,16 +396,40 @@ export default function AdminApp() {
         <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
           <header className="bg-[#0E1016]/90 backdrop-blur-md border-b border-white/10 sticky top-0 z-30 px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <button type="button" onClick={() => setMobileOpen(true)} className="md:hidden p-2 rounded-lg bg-white/5 text-slate-300 border border-white/10 cursor-pointer"><Menu className="w-4 h-4" /></button>
-              <div className="text-xs">
+              <button type="button" onClick={() => setMobileOpen(true)} className="md:hidden p-2 rounded-lg bg-white/5 text-slate-300 border border-white/10 cursor-pointer"><MenuIcon className="w-4 h-4" /></button>
+              <div className="text-xs flex items-center gap-2">
                 <span className="text-emerald-400 font-bold">FARMARED / </span>
                 <span className="text-white font-bold">{activeTitle}</span>
+                <Tag size="sm" colorScheme="purple" variant="subtle" fontSize="9.5px" className="hidden sm:inline-flex">ADMIN ONLY</Tag>
               </div>
             </div>
             <div className="flex items-center gap-2 text-xs">
               <a href="../index.html?tab=pos" className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl flex items-center gap-1.5">
-                <ShoppingCart className="w-3.5 h-3.5" /> Terminal POS
+                <ShoppingCart className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Terminal POS</span>
               </a>
+              {user && (
+                <Menu placement="bottom-end">
+                  <MenuButton as="button" type="button" className="flex items-center gap-2 px-2.5 py-1 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl cursor-pointer">
+                    <div className="flex items-center gap-1.5">
+                      <Avatar name={user.nombre} size="xs" bg="emerald.500" color="white" />
+                      <span className="text-white font-bold hidden sm:inline">{user.nombre}</span>
+                      <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                    </div>
+                  </MenuButton>
+                  <MenuList bg="#12151E" borderColor="whiteAlpha.200" color="white" borderRadius="16px" fontSize="xs" py={1.5} zIndex={60}>
+                    <div className="px-3 py-1.5 border-b border-white/10 mb-1">
+                      <p className="font-bold text-white">{user.email}</p>
+                      <p className="text-[10px] text-emerald-400 font-mono">{user.rol_nombre}</p>
+                    </div>
+                    <MenuItem bg="transparent" _hover={{ bg: 'whiteAlpha.100' }} onClick={() => setSec('roles')}>Matriz RBAC (20 permisos)</MenuItem>
+                    <MenuItem bg="transparent" _hover={{ bg: 'whiteAlpha.100' }} onClick={() => setSec('auditoria')}>Auditoría Inmutable</MenuItem>
+                    <MenuDivider borderColor="whiteAlpha.100" />
+                    <MenuItem bg="transparent" _hover={{ bg: 'red.900' }} color="red.300" fontWeight="bold" onClick={async () => { try { await apiFetch('../api/auth/logout.php', { method: 'POST' }); } catch (e) {} setUser(null); }}>
+                      Cerrar Sesión
+                    </MenuItem>
+                  </MenuList>
+                </Menu>
+              )}
               <button type="button" onClick={async () => { try { await apiFetch('../api/auth/logout.php', { method: 'POST' }); } catch (e) {} setUser(null); }} className="px-3 py-1.5 bg-white/5 hover:bg-white/10 text-slate-300 font-bold rounded-xl border border-white/10 cursor-pointer flex items-center gap-1">
                 <LogOut className="w-3.5 h-3.5" /> Salir
               </button>

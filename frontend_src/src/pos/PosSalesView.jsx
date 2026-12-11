@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Switch, Kbd, Badge, Progress, Tooltip, Modal, ModalOverlay, ModalContent, ModalBody, ModalCloseButton
+  Switch, Kbd, Badge, Progress, Tooltip, Modal, ModalOverlay, ModalContent, ModalBody, ModalCloseButton,
+  Stepper, Step, StepIndicator, StepStatus, StepIcon, StepNumber, StepTitle, StepSeparator,
+  Tabs, TabList, Tab, InputGroup, InputLeftElement, InputRightElement, Input
 } from '@chakra-ui/react';
 import { motion } from 'framer-motion';
 import {
@@ -240,38 +242,40 @@ export default function PosSalesView({
     }
   };
 
-  // Guided workflow step indicator
-  const stepActive = cart.length === 0 ? 1 : requiereRecetaEnCarro && !recetaId ? 2 : 4;
+  // Guided workflow step indicator (Chakra UI Stepper)
+  const chakraStepIndex = dteModal ? 4 : cart.length === 0 ? (rutValido ? 1 : 0) : requiereRecetaEnCarro && !recetaId ? 1 : 3;
+  const filterTabs = [
+    { id: 'TODOS', label: 'Todos' },
+    { id: 'MEDICAMENTO', label: '💊 Medicamentos' },
+    { id: 'INSUMO', label: '🩹 Insumos' },
+    { id: 'CONTROLADO', label: '🔴 Controlados ISP' },
+    { id: 'CENABAST', label: '🏛️ Ley CENABAST' }
+  ];
+  const filterTabIdx = Math.max(0, filterTabs.findIndex(f => f.id === filtroTipo));
 
   return (
     <div className="space-y-5 animate-slide-up">
-      {/* Guided Process Stepper (Process Flow in Live POS) */}
-      <div className="clinical-card rounded-2xl p-3 sm:px-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs">
-          {[
-            { n: 1, label: '1. RUT & Convenio', done: rutValido },
-            { n: 2, label: '2. Receta & Retiro', done: !requiereRecetaEnCarro || Boolean(recetaId) },
-            { n: 3, label: '3. Catálogo FEFO', done: cart.length > 0 },
-            { n: 4, label: '4. Emitir DTE & ISP', done: Boolean(dteModal) }
-          ].map((s, idx) => (
-            <div key={s.n} className="flex items-center gap-2">
-              <span
-                className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center ${
-                  s.done
-                    ? 'bg-emerald-600 text-white'
-                    : stepActive === s.n
-                    ? 'bg-indigo-600 text-white ring-4 ring-indigo-100'
-                    : 'bg-slate-100 text-slate-500'
-                }`}
-              >
-                {s.done ? '✓' : s.n}
-              </span>
-              <span className={`font-bold ${s.done ? 'text-emerald-800' : 'text-slate-700'}`}>{s.label}</span>
-              {idx < 3 && <span className="text-slate-300 hidden sm:inline">→</span>}
-            </div>
-          ))}
+      {/* Guided Process Stepper (Chakra UI Stepper) */}
+      <div className="clinical-card rounded-2xl p-3 sm:px-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex-1 min-w-[260px]">
+          <Stepper index={chakraStepIndex} colorScheme="emerald" size="xs" gap="3">
+            {[
+              { title: 'RUT & Convenio' },
+              { title: 'Receta & Retiro' },
+              { title: 'Catálogo FEFO' },
+              { title: 'Emitir DTE' }
+            ].map((st, idx) => (
+              <Step key={idx}>
+                <StepIndicator>
+                  <StepStatus complete={<StepIcon />} incomplete={<StepNumber />} active={<StepNumber />} />
+                </StepIndicator>
+                <StepTitle className="!text-[11px] !font-bold text-slate-800 whitespace-nowrap">{st.title}</StepTitle>
+                <StepSeparator />
+              </Step>
+            ))}
+          </Stepper>
         </div>
-        <span className="text-[11px] font-mono text-slate-500">
+        <span className="text-[11px] font-mono text-slate-500 shrink-0">
           Cajero: <strong className="text-slate-800">{user?.nombre}</strong>
         </span>
       </div>
@@ -521,20 +525,29 @@ export default function PosSalesView({
           {/* 2. Search & Category Filter */}
           <div className="clinical-card rounded-2xl p-4 space-y-3">
             <div className="flex flex-col sm:flex-row gap-2.5">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                <input
+              <InputGroup size="md" className="flex-1">
+                <InputLeftElement pointerEvents="none" h="full">
+                  <Search className="w-4 h-4 text-slate-400" />
+                </InputLeftElement>
+                <Input
                   id="search-input"
                   type="text"
                   value={busqueda}
                   onChange={(e) => setBusqueda(e.target.value)}
                   placeholder="Escanear código EAN-13 o buscar medicamento, insumo, principio activo..."
-                  className="w-full text-xs sm:text-sm pl-10 pr-14 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none bg-slate-50/60"
+                  bg="#F8FAFC"
+                  borderColor="#CBD5E1"
+                  borderRadius="xl"
+                  fontSize="xs"
+                  pr="3.5rem"
+                  _focus={{ bg: '#FFFFFF', borderColor: '#10B981', boxShadow: '0 0 0 2px rgba(16,185,129,0.2)' }}
                 />
-                <Kbd className="absolute right-3 top-2.5 text-[10px] font-mono bg-white text-slate-500 border border-slate-200">
-                  F2
-                </Kbd>
-              </div>
+                <InputRightElement width="3rem" h="full">
+                  <Kbd className="text-[10px] font-mono bg-white text-slate-500 border border-slate-200">
+                    F2
+                  </Kbd>
+                </InputRightElement>
+              </InputGroup>
               <div className="sm:w-56 flex items-center gap-1.5">
                 <Tag className="w-4 h-4 text-emerald-600 shrink-0" />
                 <select
@@ -552,26 +565,31 @@ export default function PosSalesView({
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-1.5 text-xs">
-              {[
-                { id: 'TODOS', label: 'Todos', cls: 'bg-slate-100 text-slate-700' },
-                { id: 'MEDICAMENTO', label: '💊 Medicamentos', cls: 'bg-slate-100 text-slate-700' },
-                { id: 'INSUMO', label: '🩹 Insumos', cls: 'bg-slate-100 text-slate-700' },
-                { id: 'CONTROLADO', label: '🔴 Controlados ISP', cls: 'bg-rose-50 text-rose-800 border border-rose-200' },
-                { id: 'CENABAST', label: '🏛️ Ley CENABAST', cls: 'bg-sky-50 text-sky-800 border border-sky-200' }
-              ].map(pill => (
-                <button
-                  key={pill.id}
-                  type="button"
-                  onClick={() => setFiltroTipo(pill.id)}
-                  className={`px-3 py-1.5 rounded-xl font-bold cursor-pointer transition-all ${
-                    filtroTipo === pill.id ? 'bg-slate-900 text-white shadow-xs' : pill.cls
-                  }`}
-                >
-                  {pill.label}
-                </button>
-              ))}
-            </div>
+            <Tabs
+              index={filterTabIdx}
+              onChange={(idx) => setFiltroTipo(filterTabs[idx]?.id || 'TODOS')}
+              variant="soft-rounded"
+              colorScheme="emerald"
+              size="sm"
+            >
+              <TabList flexWrap="wrap" gap={1.5}>
+                {filterTabs.map(pill => (
+                  <Tab
+                    key={pill.id}
+                    fontSize="11.5px"
+                    fontWeight="bold"
+                    borderRadius="xl"
+                    px={3}
+                    py={1.5}
+                    _selected={{ bg: '#0F172A', color: '#FFFFFF', boxShadow: 'sm' }}
+                    bg={pill.id === 'CONTROLADO' ? '#FFF1F2' : pill.id === 'CENABAST' ? '#ECFEFF' : '#F1F5F9'}
+                    color={pill.id === 'CONTROLADO' ? '#9F1239' : pill.id === 'CENABAST' ? '#155E75' : '#334155'}
+                  >
+                    {pill.label}
+                  </Tab>
+                ))}
+              </TabList>
+            </Tabs>
           </div>
 
           {/* Product Grid */}
@@ -820,10 +838,11 @@ export default function PosSalesView({
                 type="button"
                 disabled={processing}
                 onClick={procesarVenta}
-                className="w-full mt-3 py-3.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold rounded-xl shadow-md text-sm cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
+                className="w-full mt-3 py-3.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold rounded-xl shadow-md text-sm cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60 transition-transform active:scale-[0.99]"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 <span>{processing ? 'Procesando ACID...' : 'Emitir DTE & Finalizar Venta'}</span>
+                <Kbd bg="whiteAlpha.300" color="white" borderColor="whiteAlpha.400" fontSize="10px">F12</Kbd>
               </button>
             </div>
           </div>

@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
-import { Layers, Plus, Edit3, Trash2, FileText, FileSpreadsheet, X, Pill } from 'lucide-react';
+import {
+  Modal, ModalOverlay, ModalContent, ModalHeader, ModalBody, ModalCloseButton, Badge
+} from '@chakra-ui/react';
+import { Layers, Plus, Edit3, Trash2, FileText, FileSpreadsheet, Pill } from 'lucide-react';
 import { apiFetch, formatCLP, exportPDF, exportExcel } from '../shared/utils';
 import { CategoryStockSalesChart } from '../shared/CategoryCharts';
 
@@ -213,17 +216,18 @@ export function AdminCategoriesView({ categorias = [], canEdit = true, onReload,
         ))}
       </div>
 
-      {modalOpen && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="obsidian-card rounded-3xl max-w-md w-full p-6 space-y-4 text-xs animate-slide-up">
-            <div className="flex justify-between items-center pb-2 border-b border-white/10">
-              <h3 className="text-base font-bold text-white">{form.id ? 'Editar Categoría' : 'Nueva Categoría'}</h3>
-              <button type="button" onClick={() => setModalOpen(false)} className="text-slate-400 cursor-pointer"><X className="w-5 h-5" /></button>
-            </div>
+      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} isCentered size="md" motionPreset="scale">
+        <ModalOverlay bg="blackAlpha.800" backdropFilter="blur(8px)" />
+        <ModalContent borderRadius="24px" bg="#12151E" color="white" borderWidth="1px" borderColor="whiteAlpha.200">
+          <ModalHeader fontSize="md" fontWeight="bold" pb={2} borderBottomWidth="1px" borderColor="whiteAlpha.100">
+            {form.id ? 'Editar Categoría' : 'Nueva Categoría'}
+          </ModalHeader>
+          <ModalCloseButton color="slate.400" />
+          <ModalBody py={5} className="text-xs">
             <form onSubmit={save} className="space-y-3">
               <div>
                 <label className="block font-bold text-slate-300 mb-1">Nombre Categoría *</label>
-                <input type="text" required value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} placeholder="Ej. Dermatología & Cuidado Piel" className="w-full p-2.5 bg-[#181B24] border border-white/10 rounded-xl text-white outline-none" />
+                <input type="text" required value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} placeholder="Ej. Dermatología & Cuidado Piel" className="w-full p-2.5 bg-[#181B24] border border-white/10 rounded-xl text-white outline-none focus:ring-2 focus:ring-emerald-500" />
               </div>
               <div>
                 <label className="block font-bold text-slate-300 mb-1">Tipo *</label>
@@ -237,14 +241,14 @@ export function AdminCategoriesView({ categorias = [], canEdit = true, onReload,
                 <label className="block font-bold text-slate-300 mb-1">Descripción</label>
                 <textarea rows={2} value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })} className="w-full p-2.5 bg-[#181B24] border border-white/10 rounded-xl text-white outline-none" />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 bg-white/10 text-slate-300 rounded-xl font-bold cursor-pointer">Cancelar</button>
+              <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
+                <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 bg-white/10 hover:bg-white/15 text-slate-300 rounded-xl font-bold cursor-pointer">Cancelar</button>
                 <button type="submit" className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold cursor-pointer">Guardar Categoría</button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </ModalBody>
+        </ModalContent>
+      </Modal>
     </div>
   );
 }
@@ -410,13 +414,14 @@ export function AdminProductsView({ productos = [], categorias = [], canEdit = t
         </div>
       </div>
 
-      {modalOpen && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="obsidian-card rounded-3xl max-w-xl w-full p-6 space-y-3 text-xs my-auto animate-slide-up">
-            <div className="flex justify-between items-center pb-2 border-b border-white/10">
-              <h3 className="text-base font-bold text-white">{form.id ? `Editar: ${form.nombre}` : 'Registrar Producto / Insumo'}</h3>
-              <button type="button" onClick={() => setModalOpen(false)} className="text-slate-400 cursor-pointer"><X className="w-5 h-5" /></button>
-            </div>
+      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} isCentered scrollBehavior="inside" size="xl" motionPreset="scale">
+        <ModalOverlay bg="blackAlpha.800" backdropFilter="blur(8px)" />
+        <ModalContent borderRadius="24px" bg="#12151E" color="white" borderWidth="1px" borderColor="whiteAlpha.200">
+          <ModalHeader fontSize="md" fontWeight="bold" pb={2} borderBottomWidth="1px" borderColor="whiteAlpha.100">
+            {form.id ? `Editar: ${form.nombre}` : 'Registrar Producto / Insumo'}
+          </ModalHeader>
+          <ModalCloseButton color="slate.400" />
+          <ModalBody py={5} className="text-xs">
             <form onSubmit={save} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -468,14 +473,14 @@ export function AdminProductsView({ productos = [], categorias = [], canEdit = t
                   <input type="number" min="1" value={form.precio_cenabast_max} onChange={(e) => setForm({ ...form, precio_cenabast_max: e.target.value })} placeholder="Precio tope legal CENABAST ($)" className="w-full p-2 bg-[#181B24] border border-sky-500/30 rounded-lg font-mono text-white" />
                 )}
               </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 bg-white/10 text-slate-300 rounded-xl font-bold cursor-pointer">Cancelar</button>
+              <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
+                <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 bg-white/10 hover:bg-white/15 text-slate-300 rounded-xl font-bold cursor-pointer">Cancelar</button>
                 <button type="submit" className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold cursor-pointer">Guardar en MySQL</button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </ModalBody>
+        </ModalContent>
+      </Modal>
     </div>
   );
 }

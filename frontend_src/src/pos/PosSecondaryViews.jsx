@@ -1,18 +1,33 @@
 import React, { useState } from 'react';
 import {
+  Tabs, TabList, TabPanels, TabPanel, Tab, Stat, StatLabel, StatNumber, StatHelpText,
+  Alert, AlertIcon, Badge, Progress, Modal, ModalOverlay, ModalContent, ModalHeader, ModalBody, ModalCloseButton
+} from '@chakra-ui/react';
+import {
   ArrowLeftRight, ShieldCheck, FileSpreadsheet, FileText, Wallet, Lock, Unlock,
-  Calendar, Clock, CheckCircle2, AlertTriangle, X, Layers
+  Calendar, Clock, CheckCircle2, AlertTriangle, Layers, Truck, Printer
 } from 'lucide-react';
-import { apiFetch, formatCLP, exportPDF, exportExcel } from '../shared/utils';
+import { apiFetch, formatCLP, exportPDF, exportExcel, exportOrderPDF } from '../shared/utils';
 import { CategoryStockSalesChart } from '../shared/CategoryCharts';
 
-export function PosInventoryView({ lotes = [], alertas = [], resumen = {}, onReload, onToast }) {
+export function PosInventoryView({ lotes = [], alertas = [], resumen = {}, ordenesCompra = [], canReceiveOrders = false, onReload, onToast }) {
   const [showTransfer, setShowTransfer] = useState(false);
   const [selLoteId, setSelLoteId] = useState('');
   const [cantTransfer, setCantTransfer] = useState(10);
+  const [printPreviewOc, setPrintPreviewOc] = useState(null);
 
   const lotesDisponibles = lotes.filter(l => l.estado_fefo !== 'VENCIDO' && Number(l.stock_bodega) > 0);
   const totalAlertas = (Number(resumen.lotes_criticos_30) || 0) + (Number(resumen.lotes_vencidos) || 0) + (Number(resumen.productos_stock_bajo) || 0);
+
+  const recepcionarOC = async (id) => {
+    try {
+      const json = await apiFetch('api/purchase_orders/receive.php', { method: 'POST', body: { orden_compra_id: id } });
+      onToast(json.message, 'success');
+      await onReload();
+    } catch (err) {
+      onToast(err.message, 'warning');
+    }
+  };
 
   const transferirRapido = async (loteId, cantidad = 10) => {
     try {
@@ -34,28 +49,41 @@ export function PosInventoryView({ lotes = [], alertas = [], resumen = {}, onRel
   return (
     <div className="space-y-5 animate-slide-up">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="clinical-card p-4 rounded-2xl"><span className="text-xs text-slate-500">Catálogo Activo</span><p className="text-2xl font-black text-slate-900 font-mono tabular-nums">{resumen.total_productos || 0} productos</p></div>
-        <div className="clinical-card p-4 rounded-2xl border-emerald-200"><span className="text-xs text-emerald-700 font-semibold">Stock Vitrina (Vigente)</span><p className="text-2xl font-black text-emerald-700 font-mono tabular-nums">{Number(resumen.stock_vitrina || 0).toLocaleString('es-CL')} un.</p></div>
-        <div className="clinical-card p-4 rounded-2xl"><span className="text-xs text-slate-500">Stock Bodega Central</span><p className="text-2xl font-black text-slate-800 font-mono tabular-nums">{Number(resumen.stock_bodega || 0).toLocaleString('es-CL')} un.</p></div>
-        <div className="clinical-card p-4 rounded-2xl border-amber-200"><span className="text-xs text-amber-700 font-semibold">Alertas FEFO / Stock Bajo</span><p className="text-2xl font-black text-amber-600 font-mono tabular-nums">{totalAlertas} alertas</p></div>
+        <Stat className="clinical-card p-4 rounded-2xl"><StatLabel className="text-xs text-slate-500">Catálogo Activo</StatLabel><StatNumber className="text-2xl font-black text-slate-900 font-mono tabular-nums">{resumen.total_productos || 0} SKUs</StatNumber><StatHelpText className="text-[11px] text-slate-500 m-0">100% catalogados</StatHelpText></Stat>
+        <Stat className="clinical-card p-4 rounded-2xl border-emerald-200"><StatLabel className="text-xs text-emerald-700 font-semibold">Stock Vitrina (Vigente)</StatLabel><StatNumber className="text-2xl font-black text-emerald-700 font-mono tabular-nums">{Number(resumen.stock_vitrina || 0).toLocaleString('es-CL')} un.</StatNumber><StatHelpText className="text-[11px] text-emerald-600 m-0">Mesón clínico POS</StatHelpText></Stat>
+        <Stat className="clinical-card p-4 rounded-2xl"><StatLabel className="text-xs text-slate-500">Stock Bodega Central</StatLabel><StatNumber className="text-2xl font-black text-slate-800 font-mono tabular-nums">{Number(resumen.stock_bodega || 0).toLocaleString('es-CL')} un.</StatNumber><StatHelpText className="text-[11px] text-slate-500 m-0">Reserva FEFO</StatHelpText></Stat>
+        <Stat className="clinical-card p-4 rounded-2xl border-amber-200"><StatLabel className="text-xs text-amber-700 font-semibold">Alertas FEFO / Stock Bajo</StatLabel><StatNumber className="text-2xl font-black text-amber-600 font-mono tabular-nums">{totalAlertas} alertas</StatNumber><StatHelpText className="text-[11px] text-rose-600 m-0">Monitoreo automático</StatHelpText></Stat>
       </div>
 
       {alertas.length > 0 && (
-        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 space-y-2">
-          <h3 className="text-xs font-black uppercase text-rose-800 flex items-center gap-1.5">
-            <AlertTriangle className="w-4 h-4" /> Alertas de Reposición Activas (Stock Total ≤ Stock Mínimo)
-          </h3>
+        <Alert status="error" variant="left-accent" borderRadius="16px" flexDirection="column" alignItems="flex-start" gap={2} p={4}>
+          <div className="flex items-center gap-1.5 text-xs font-black uppercase text-rose-800">
+            <AlertIcon /> Alertas de Reposición Activas (Stock Total ≤ Stock Mínimo)
+          </div>
           <div className="flex flex-wrap gap-2 text-xs">
             {alertas.map(a => (
-              <span key={a.id} className="px-2.5 py-1 rounded-lg bg-white border border-rose-300 text-rose-800 font-bold">
+              <Badge key={a.id} colorScheme="red" variant="subtle" px={2.5} py={1} borderRadius="lg" fontSize="11px">
                 {a.nombre}: {a.stock_total} / mín. {a.stock_minimo}
-              </span>
+              </Badge>
             ))}
           </div>
-        </div>
+        </Alert>
       )}
 
-      <div className="clinical-card rounded-2xl overflow-hidden">
+      <Tabs variant="soft-rounded" colorScheme="emerald" size="sm">
+        <TabList className="clinical-card p-1.5 rounded-2xl inline-flex flex-wrap gap-1 mb-4">
+          <Tab fontSize="12px" fontWeight="bold" borderRadius="xl" color="#334155" _selected={{ bg: '#059669', color: '#FFFFFF' }}>
+            📦 Lotes FEFO & Traslados Bodega → Vitrina
+          </Tab>
+          {canReceiveOrders && (
+            <Tab fontSize="12px" fontWeight="bold" borderRadius="xl" color="#334155" _selected={{ bg: '#0F172A', color: '#FFFFFF' }}>
+              🚚 Recepción Órdenes de Compra ({ordenesCompra.filter(o => o.estado === 'EMITIDA').length} pendientes)
+            </Tab>
+          )}
+        </TabList>
+        <TabPanels>
+          <TabPanel p={0}>
+            <div className="clinical-card rounded-2xl overflow-hidden">
         <div className="p-4 border-b border-slate-200 flex flex-wrap justify-between items-center gap-3">
           <div>
             <h3 className="text-sm font-bold text-slate-900">Matriz Completa de Lotes FEFO (First Expired, First Out)</h3>
@@ -129,36 +157,136 @@ export function PosInventoryView({ lotes = [], alertas = [], resumen = {}, onRel
           </table>
         </div>
       </div>
+          </TabPanel>
 
-      {showTransfer && (
-        <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-slide-up">
-            <div className="flex justify-between items-center mb-1">
-              <h3 className="text-base font-bold text-slate-900">Traspasar Bodega → Vitrina</h3>
-              <button type="button" onClick={() => setShowTransfer(false)} className="text-slate-400 cursor-pointer"><X className="w-5 h-5" /></button>
-            </div>
-            <p className="text-xs text-slate-500 mb-4">Solo se permiten lotes vigentes ordenados por fecha FEFO.</p>
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">Lote en Bodega:</label>
-                <select value={selLoteId} onChange={(e) => setSelLoteId(e.target.value)} className="w-full p-2.5 border border-slate-300 rounded-xl bg-white">
-                  {lotesDisponibles.map(l => (
-                    <option key={l.id} value={l.id}>{l.producto_nombre} | {l.numero_lote} (Vence {l.fecha_vencimiento}) | Bod: {l.stock_bodega}</option>
-                  ))}
-                </select>
+          {canReceiveOrders && (
+            <TabPanel p={0}>
+              <div className="clinical-card rounded-2xl overflow-hidden">
+                <div className="p-4 border-b border-slate-200 flex flex-wrap justify-between items-center gap-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                      <Truck className="w-4 h-4 text-emerald-600" /> Recepción de Órdenes de Compra & Plantilla Oficial
+                    </h3>
+                    <p className="text-xs text-slate-500">Recepciona mercadería directo a Bodega FEFO o imprime la plantilla oficial de orden de compra.</p>
+                  </div>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50 text-slate-700 border-b border-slate-200 font-bold">
+                        <th className="py-3 px-4">Folio OC</th>
+                        <th className="py-3 px-4">Proveedor</th>
+                        <th className="py-3 px-4">Detalle Solicitado</th>
+                        <th className="py-3 px-4 text-right">Total</th>
+                        <th className="py-3 px-4 text-center">Estado</th>
+                        <th className="py-3 px-4 text-center">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {ordenesCompra.map(oc => (
+                        <tr key={oc.id} className="hover:bg-slate-50">
+                          <td className="py-3 px-4 font-mono font-bold text-indigo-700">{oc.folio_oc}</td>
+                          <td className="py-3 px-4"><strong>{oc.proveedor_nombre}</strong><div className="text-[10px] font-mono text-slate-500">{oc.proveedor_rut}</div></td>
+                          <td className="py-3 px-4 max-w-xs truncate">{(oc.detalles || []).map(d => `${d.cantidad_solicitada}x ${d.producto_nombre}`).join(', ')}</td>
+                          <td className="py-3 px-4 text-right font-mono font-bold">{formatCLP(oc.total)}</td>
+                          <td className="py-3 px-4 text-center">
+                            <Badge colorScheme={oc.estado === 'RECIBIDA' ? 'emerald' : oc.estado === 'EMITIDA' ? 'orange' : 'gray'} borderRadius="full" fontSize="10px">
+                              {oc.estado}
+                            </Badge>
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <div className="flex justify-center gap-1.5">
+                              <button type="button" onClick={() => setPrintPreviewOc(oc)} className="px-2.5 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg font-bold text-[10px] cursor-pointer inline-flex items-center gap-1">
+                                <Printer className="w-3 h-3" /> Plantilla OC
+                              </button>
+                              {oc.estado === 'EMITIDA' && (
+                                <button type="button" onClick={() => recepcionarOC(oc.id)} className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[10px] cursor-pointer">
+                                  ✓ Recepcionar Bodega
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">Cantidad:</label>
-                <input type="number" min="1" value={cantTransfer} onChange={(e) => setCantTransfer(e.target.value)} className="w-full p-2.5 border border-slate-300 rounded-xl font-mono font-bold" />
-              </div>
+            </TabPanel>
+          )}
+        </TabPanels>
+      </Tabs>
+
+      {/* CHAKRA MODAL TRASPASO BODEGA -> VITRINA */}
+      <Modal isOpen={showTransfer} onClose={() => setShowTransfer(false)} isCentered size="md" motionPreset="scale">
+        <ModalOverlay bg="blackAlpha.700" backdropFilter="blur(6px)" />
+        <ModalContent borderRadius="24px" p={2} className="shadow-2xl border border-slate-200">
+          <ModalHeader fontSize="md" fontWeight="bold" color="slate.900" pb={1}>
+            Traspasar Bodega → Vitrina (FEFO)
+          </ModalHeader>
+          <ModalCloseButton />
+          <ModalBody pb={5} className="text-xs space-y-3">
+            <p className="text-slate-500">Solo se permiten lotes vigentes ordenados por fecha FEFO.</p>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Lote en Bodega:</label>
+              <select value={selLoteId} onChange={(e) => setSelLoteId(e.target.value)} className="w-full p-2.5 border border-slate-300 rounded-xl bg-white">
+                {lotesDisponibles.map(l => (
+                  <option key={l.id} value={l.id}>{l.producto_nombre} | {l.numero_lote} (Vence {l.fecha_vencimiento}) | Bod: {l.stock_bodega}</option>
+                ))}
+              </select>
             </div>
-            <div className="flex justify-end gap-2 text-xs pt-4">
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Cantidad:</label>
+              <input type="number" min="1" value={cantTransfer} onChange={(e) => setCantTransfer(e.target.value)} className="w-full p-2.5 border border-slate-300 rounded-xl font-mono font-bold" />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setShowTransfer(false)} className="px-4 py-2 border border-slate-300 rounded-xl font-bold cursor-pointer">Cancelar</button>
               <button type="button" onClick={ejecutarTransferencia} className="px-4 py-2 bg-emerald-600 text-white font-bold rounded-xl cursor-pointer">Confirmar Traslado</button>
             </div>
-          </div>
-        </div>
-      )}
+          </ModalBody>
+        </ModalContent>
+      </Modal>
+
+      {/* CHAKRA MODAL PLANTILLA OC DESDE POS/BODEGA */}
+      <Modal isOpen={Boolean(printPreviewOc)} onClose={() => setPrintPreviewOc(null)} isCentered scrollBehavior="inside" size="xl" motionPreset="scale">
+        <ModalOverlay bg="blackAlpha.700" backdropFilter="blur(6px)" />
+        <ModalContent borderRadius="24px" bg="#FFFFFF" color="#0F172A">
+          <ModalCloseButton />
+          <ModalBody p={6} className="text-xs text-slate-900">
+            {printPreviewOc && (
+              <div className="space-y-4">
+                <div className="flex justify-between items-start border-b-2 border-slate-900 pb-3">
+                  <div>
+                    <span className="text-[10px] font-black uppercase text-emerald-700">FARMARED CHILE SpA · RUT 76.849.201-8</span>
+                    <h3 className="text-lg font-black text-slate-900">ORDEN DE COMPRA OFICIAL</h3>
+                  </div>
+                  <div className="text-right">
+                    <span className="font-mono font-black text-indigo-700 text-base block">{printPreviewOc.folio_oc}</span>
+                    <Badge colorScheme="gray">{printPreviewOc.estado}</Badge>
+                  </div>
+                </div>
+                <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                  <strong>Proveedor:</strong> {printPreviewOc.proveedor_nombre} ({printPreviewOc.proveedor_rut}) · <strong>Emisión:</strong> {printPreviewOc.fecha_emision}
+                </div>
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-900 text-white text-[11px]"><th className="py-2 px-3">ISP</th><th className="py-2 px-3">Producto</th><th className="py-2 px-3 text-center">Cant.</th><th className="py-2 px-3 text-right">Subtotal</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {(printPreviewOc.detalles || []).map((d, i) => (
+                      <tr key={i}><td className="py-2 px-3 font-mono font-bold">{d.codigo_isp}</td><td className="py-2 px-3">{d.producto_nombre}</td><td className="py-2 px-3 text-center font-mono">{d.cantidad_solicitada}</td><td className="py-2 px-3 text-right font-mono font-bold">{formatCLP(d.subtotal)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setPrintPreviewOc(null)} className="px-4 py-2 bg-slate-200 text-slate-900 rounded-xl font-bold cursor-pointer">Cerrar</button>
+                  <button type="button" onClick={() => exportOrderPDF(printPreviewOc)} className="px-4 py-2 bg-rose-600 text-white rounded-xl font-bold cursor-pointer">Descargar PDF Oficial</button>
+                </div>
+              </div>
+            )}
+          </ModalBody>
+        </ModalContent>
+      </Modal>
     </div>
   );
 }

@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
-import { Users, Shield, History, Calendar, X, Plus } from 'lucide-react';
+import {
+  Modal, ModalOverlay, ModalContent, ModalHeader, ModalBody, ModalCloseButton
+} from '@chakra-ui/react';
+import { Users, Shield, History, Calendar, Plus } from 'lucide-react';
 import { apiFetch, validarRutChile, exportPDF, exportExcel } from '../shared/utils';
 
 export function AdminUsersView({ usuarios = [], roles = [], onReload, onToast }) {
@@ -97,35 +100,43 @@ export function AdminUsersView({ usuarios = [], roles = [], onReload, onToast })
         </div>
       </div>
 
-      {modalUsr && (
-        <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
-          <div className="obsidian-card rounded-3xl max-w-md w-full p-6 space-y-3 text-xs">
-            <div className="flex justify-between items-center pb-2 border-b border-white/10"><h3 className="text-base font-bold text-white">{form.id ? 'Editar Usuario' : 'Registrar Nuevo Usuario'}</h3><button type="button" onClick={() => setModalUsr(false)} className="text-slate-400 cursor-pointer"><X className="w-5 h-5" /></button></div>
+      <Modal isOpen={modalUsr} onClose={() => setModalUsr(false)} isCentered size="md" motionPreset="scale">
+        <ModalOverlay bg="blackAlpha.800" backdropFilter="blur(8px)" />
+        <ModalContent borderRadius="24px" bg="#12151E" color="white" borderWidth="1px" borderColor="whiteAlpha.200">
+          <ModalHeader fontSize="md" fontWeight="bold" pb={2} borderBottomWidth="1px" borderColor="whiteAlpha.100">
+            {form.id ? 'Editar Usuario' : 'Registrar Nuevo Usuario'}
+          </ModalHeader>
+          <ModalCloseButton color="slate.400" />
+          <ModalBody py={5} className="text-xs">
             <form onSubmit={saveUsr} className="space-y-3">
               <div><label className="block font-bold text-slate-300 mb-1">RUT *</label><input type="text" required value={form.rut} onChange={(e) => setForm({ ...form, rut: e.target.value })} placeholder="12.345.678-5" className="w-full p-2.5 bg-[#181B24] border border-white/10 rounded-xl font-mono text-white" /></div>
               <div><label className="block font-bold text-slate-300 mb-1">Nombre *</label><input type="text" required value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} className="w-full p-2.5 bg-[#181B24] border border-white/10 rounded-xl text-white" /></div>
               <div><label className="block font-bold text-slate-300 mb-1">Correo *</label><input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full p-2.5 bg-[#181B24] border border-white/10 rounded-xl text-white" /></div>
               <div><label className="block font-bold text-slate-300 mb-1">Rol RBAC *</label><select value={form.rol_id} onChange={(e) => setForm({ ...form, rol_id: e.target.value })} className="w-full p-2.5 bg-[#181B24] border border-white/10 rounded-xl text-white">{roles.filter(r => Number(r.activo) === 1).map(r => <option key={r.id} value={r.id}>{r.nombre} ({r.codigo})</option>)}</select></div>
               <div><label className="block font-bold text-slate-300 mb-1">Contraseña (mín. 6, opcional al editar):</label><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="w-full p-2.5 bg-[#181B24] border border-white/10 rounded-xl text-white" /></div>
-              <div className="flex gap-2 pt-2"><button type="button" onClick={() => setModalUsr(false)} className="flex-1 py-2 bg-white/10 rounded-xl font-bold text-slate-300 cursor-pointer">Cancelar</button><button type="submit" className="flex-1 py-2 bg-emerald-600 text-white rounded-xl font-bold cursor-pointer">Guardar</button></div>
+              <div className="flex gap-2 pt-3 border-t border-white/10"><button type="button" onClick={() => setModalUsr(false)} className="flex-1 py-2 bg-white/10 rounded-xl font-bold text-slate-300 cursor-pointer">Cancelar</button><button type="submit" className="flex-1 py-2 bg-emerald-600 text-white rounded-xl font-bold cursor-pointer">Guardar</button></div>
             </form>
-          </div>
-        </div>
-      )}
+          </ModalBody>
+        </ModalContent>
+      </Modal>
 
-      {modalPwd && (
-        <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
-          <div className="obsidian-card rounded-3xl max-w-md w-full p-6 space-y-3 text-xs">
-            <div className="flex justify-between items-center"><h3 className="text-base font-bold text-white">Cambiar Contraseña</h3><button type="button" onClick={() => setModalPwd(null)} className="text-slate-400 cursor-pointer"><X className="w-5 h-5" /></button></div>
-            <p className="font-bold text-emerald-400">{modalPwd.nombre} ({modalPwd.email})</p>
+      <Modal isOpen={Boolean(modalPwd)} onClose={() => setModalPwd(null)} isCentered size="md" motionPreset="scale">
+        <ModalOverlay bg="blackAlpha.800" backdropFilter="blur(8px)" />
+        <ModalContent borderRadius="24px" bg="#12151E" color="white" borderWidth="1px" borderColor="whiteAlpha.200">
+          <ModalHeader fontSize="md" fontWeight="bold" pb={2} borderBottomWidth="1px" borderColor="whiteAlpha.100">
+            Cambiar Contraseña
+          </ModalHeader>
+          <ModalCloseButton color="slate.400" />
+          <ModalBody py={5} className="text-xs space-y-3">
+            {modalPwd && <p className="font-bold text-emerald-400">{modalPwd.nombre} ({modalPwd.email})</p>}
             <form onSubmit={savePwd} className="space-y-3">
               <input type="password" value={pwd1} onChange={(e) => setPwd1(e.target.value)} placeholder="Nueva contraseña (mín. 6)" className="w-full p-2.5 bg-[#181B24] border border-white/10 rounded-xl text-white" />
               <input type="password" value={pwd2} onChange={(e) => setPwd2(e.target.value)} placeholder="Confirmar contraseña" className="w-full p-2.5 bg-[#181B24] border border-white/10 rounded-xl text-white" />
-              <div className="flex gap-2"><button type="button" onClick={() => setModalPwd(null)} className="flex-1 py-2 bg-white/10 rounded-xl font-bold text-slate-300 cursor-pointer">Cancelar</button><button type="submit" className="flex-1 py-2 bg-amber-600 text-white rounded-xl font-bold cursor-pointer">Actualizar</button></div>
+              <div className="flex gap-2 pt-2"><button type="button" onClick={() => setModalPwd(null)} className="flex-1 py-2 bg-white/10 rounded-xl font-bold text-slate-300 cursor-pointer">Cancelar</button><button type="submit" className="flex-1 py-2 bg-amber-600 text-white rounded-xl font-bold cursor-pointer">Actualizar</button></div>
             </form>
-          </div>
-        </div>
-      )}
+          </ModalBody>
+        </ModalContent>
+      </Modal>
     </div>
   );
 }
@@ -191,10 +202,14 @@ export function AdminRolesView({ roles = [], catalogoPermisos = [], onReload, on
         ))}
       </div>
 
-      {modalOpen && (
-        <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="obsidian-card rounded-3xl max-w-lg w-full p-6 space-y-3 text-xs my-auto">
-            <div className="flex justify-between items-center pb-2 border-b border-white/10"><h3 className="text-base font-bold text-white">{form.id ? `Editar Rol: ${form.nombre}` : 'Crear Nuevo Rol'}</h3><button type="button" onClick={() => setModalOpen(false)} className="text-slate-400 cursor-pointer"><X className="w-5 h-5" /></button></div>
+      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} isCentered scrollBehavior="inside" size="lg" motionPreset="scale">
+        <ModalOverlay bg="blackAlpha.800" backdropFilter="blur(8px)" />
+        <ModalContent borderRadius="24px" bg="#12151E" color="white" borderWidth="1px" borderColor="whiteAlpha.200">
+          <ModalHeader fontSize="md" fontWeight="bold" pb={2} borderBottomWidth="1px" borderColor="whiteAlpha.100">
+            {form.id ? `Editar Rol: ${form.nombre}` : 'Crear Nuevo Rol'}
+          </ModalHeader>
+          <ModalCloseButton color="slate.400" />
+          <ModalBody py={5} className="text-xs">
             <form onSubmit={save} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div><label className="block font-bold text-slate-300 mb-1">Código *</label><input type="text" required disabled={Boolean(form.id)} value={form.codigo} onChange={(e) => setForm({ ...form, codigo: e.target.value })} className="w-full p-2 bg-[#181B24] border border-white/10 rounded-xl font-mono text-white disabled:opacity-50" /></div>
@@ -202,21 +217,21 @@ export function AdminRolesView({ roles = [], catalogoPermisos = [], onReload, on
               </div>
               <div><label className="block font-bold text-slate-300 mb-1">Descripción</label><input type="text" value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })} className="w-full p-2 bg-[#181B24] border border-white/10 rounded-xl text-white" /></div>
               <div>
-                <label className="block font-bold text-slate-300 mb-1.5">Permisos Asignados:</label>
-                <div className="grid grid-cols-2 gap-1.5 max-h-56 overflow-y-auto p-3 bg-[#181B24] rounded-xl border border-white/10">
+                <label className="block font-bold text-slate-300 mb-1.5">Permisos Asignados ({form.permisos.length}):</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-56 overflow-y-auto p-3 bg-[#181B24] rounded-xl border border-white/10">
                   {catalogoPermisos.map(p => (
-                    <label key={p.key} className="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer">
+                    <label key={p.key} className="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer hover:text-white">
                       <input type="checkbox" checked={form.permisos.includes(p.key)} onChange={() => togglePerm(p.key)} />
                       <span>{p.label}</span>
                     </label>
                   ))}
                 </div>
               </div>
-              <div className="flex gap-2 pt-2"><button type="button" onClick={() => setModalOpen(false)} className="flex-1 py-2 bg-white/10 rounded-xl font-bold text-slate-300 cursor-pointer">Cancelar</button><button type="submit" className="flex-1 py-2 bg-indigo-600 text-white rounded-xl font-bold cursor-pointer">Guardar Rol</button></div>
+              <div className="flex gap-2 pt-3 border-t border-white/10"><button type="button" onClick={() => setModalOpen(false)} className="flex-1 py-2 bg-white/10 rounded-xl font-bold text-slate-300 cursor-pointer">Cancelar</button><button type="submit" className="flex-1 py-2 bg-indigo-600 text-white rounded-xl font-bold cursor-pointer">Guardar Rol</button></div>
             </form>
-          </div>
-        </div>
-      )}
+          </ModalBody>
+        </ModalContent>
+      </Modal>
     </div>
   );
 }
